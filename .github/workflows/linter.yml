@@ -26,27 +26,20 @@ on:
         type: string
 
 env:
-  SOURCE_REF: ${{ inputs.source-ref || github.ref }}
+  SOURCE_REF: ${{ github.ref }}
   GITHUB_TOKEN: ${{ secrets.GH_SLONIK }}
 
 jobs:
-  run-super-linter:
-    name: Run super linter
+  check-conventions:
+    if: github.event_name == 'pull_request'
+    name: Check the compliance to contribution guidelines in PRs
     runs-on: ubuntu-latest
-
-    permissions:
-      contents: read
-      packages: read
-      # To report GitHub Actions status checks
-      statuses: write
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          ref: ${{ env.SOURCE_REF }}
-          # Full git history is needed to get a proper list of changed files within `super-linter`
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
