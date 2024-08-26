@@ -51,3 +51,24 @@ EOF
         ;;
     esac
 fi
+
+
+if [ "${FS_SCANNER}" = "sonarqube" ]; then
+    case "${FS_SCANNER_STAGE}" in
+        "pre")
+            echo "Create coverage report"
+            mkdir -p coverage-reports
+            python -m pip install -r tests/requirements_dev.txt
+            python -m pip install pytest-cov
+            python -m py.test --cov barman \
+                --cov-report xml:coverage-reports/coverage.xml \
+                --junitxml=coverage-reports/results.xml
+            ;;
+        "post")
+            echo "Nothing to do for SQ post stage"
+            ;;
+        *)
+            echo "Stage not found"
+            exit 1
+    esac
+fi
