@@ -1,0 +1,53 @@
+#!/bin/bash
+
+set -e
+
+if [ "${FS_SCANNER}" = "blackduck" ]; then
+    case "${FS_SCANNER_STAGE}" in
+    "pre")
+        echo "Setup for BlackDuck pre stage"
+        python -m venv .venv
+        source .venv/bin/activate
+        pip install pipdeptree
+        # configure synopsys detect to use the virtualenv
+        py_v=$(which python)
+        pip_v=$(which pip)
+        echo "DETECT_PYTHON_PATH=$py_v" >>"$GITHUB_ENV"
+        echo "DETECT_PIP_PATH=$pip_v" >>"$GITHUB_ENV"
+        echo "DETECT_EXCLUDED_DIRECTORIES=**/.venv" >>"$GITHUB_ENV"
+
+        # Create a script to generate all the required and optional dependencies
+        # We want BlackDuck to verify all Python modules just in case
+        cat << EOF > generate_requirements.py
+import setuptools
+from unittest.mock import patch
+
+with patch.object(setuptools, 'setup') as mock_setup:
+    import setup
+
+    args, kwargs = mock_setup.call_args
+
+    requirements = kwargs["install_requires"]
+
+    for extras_require in kwargs["extras_require"].values():
+        requirements += extras_require
+
+    with open("./requirements.txt", "w") as fd:
+        fd.write("\n".join(requirements))
+EOF
+
+        # Parse and install the requirements
+        python generate_requirements.py
+        pip install -r requirements.txt
+        pipdeptree
+        ;;
+
+    "post")
+        echo "Running BlackDuck post stage"
+        ;;
+    *)
+        echo "Stage not found"
+        exit 1
+        ;;
+    esac
+fi
