@@ -12,6 +12,7 @@ on:
       - "*main*"
       - "*master*"
       - "*STABLE*"
+      - "internal"
   pull_request:
     types: [opened, synchronize, reopened]
     branches:
@@ -21,7 +22,7 @@ on:
       ref:
         description: "Branch to scan"
         required: true
-        default: "main"
+        default: "internal"
 
 jobs:
   SonarQube-Scan:

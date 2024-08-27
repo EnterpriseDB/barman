@@ -25,23 +25,6 @@ on:
         required: true
         type: string
 
-  push:
-    branches:
-      - master
-
-  schedule:
-    # Lint code base every Monday 12:00 am. The idea here is to catch possible
-    # issues that were not detected during the normal development workflow.
-    - cron: '0 0 * * 1'
-
-  workflow_dispatch:
-    inputs:
-      source-ref:
-        description: Source code branch/ref name
-        default: master
-        required: true
-        type: string
-
 env:
   SOURCE_REF: ${{ inputs.source-ref || github.ref }}
   GITHUB_TOKEN: ${{ secrets.GH_SLONIK }}

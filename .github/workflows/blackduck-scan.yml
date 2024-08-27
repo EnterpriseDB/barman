@@ -27,7 +27,7 @@ on:
       ref:
         description: "Branch to scan"
         required: true
-        default: "main"
+        default: "internal"
 
 jobs:
   Blackduck-Scan:
