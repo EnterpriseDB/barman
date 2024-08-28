@@ -65,7 +65,7 @@ jobs:
           GITLEAKS_CONFIG_FILE: .gitleaks.toml
           MARKDOWN_CONFIG_FILE: .markdownlint.yml
           PYTHON_BLACK_CONFIG_FILE: .python-black
-          PYTHON_FLAKE8_CONFIG_FILE: .flake8
+          PYTHON_FLAKE8_CONFIG_FILE: tox.ini
           PYTHON_ISORT_CONFIG_FILE: .isort.cfg
           YAML_CONFIG_FILE: .yamllint.yml
           YAML_ERROR_ON_WARNING: false
