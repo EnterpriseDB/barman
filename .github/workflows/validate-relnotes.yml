@@ -15,7 +15,7 @@ name: Validate release notes on PRs
 on:
   pull_request:
     branches:
-      - master
+      - internal
 
 env:
   SOURCE_REPO_PATH: source_repo
