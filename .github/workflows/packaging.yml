@@ -1,12 +1,564 @@
----
 name: Foundation packaging workflow
 
 on:
+  pull_request:
+    branches:
+      - internal
+
+  push:
+    branches:
+      - master
+      - internal
+
   workflow_dispatch:
+    inputs:
+      barman-ref:
+        description: Barman branch/ref name
+        default: internal
+        required: true
+        type: string
+
+      packaging-ref:
+        description: Barman packaging branch/ref name
+        default: master
+        required: true
+        type: string
+
+      maturity:
+        description: Maturity level of the package
+        required: true
+        default: snapshot
+        type: choice
+        options:
+          - hotfix
+          - snapshot
+          - testing
+          - release
+
+      distro:
+        description: Distribution family
+        required: true
+        default: ALL
+        type: choice
+        options:
+          - ALL
+          - el
+          - ubuntu
+          - debian
+          - sles
+
+      distro-version:
+        description: Distribution version
+        required: true
+        default: ALL
+        type: choice
+        options:
+          - ALL
+          - latest
+
+      architecture:
+        description: CPU Architecture
+        required: true
+        default: ALL
+        type: choice
+        options:
+          - ALL
+          - amd64
+          - arm64
+          - ppc64le
+          - s390x
+
+      smoke-tests:
+        description: Level of smoke testing to be carried out
+        required: true
+        default: minimal
+        type: choice
+        options:
+          - minimal
+          - legacy
+
+env:
+  FOUNDATION_VER: ${{ vars.FOUNDATION_PACKAGING_VERSION }}
+  FOUNDATION_TESTRUNNER_VER: ${{ vars.FOUNDATION_TESTRUNNER_VERSION }}
+  HEADSCALE_KEY: ${{ secrets.FOUNDATION_TUNNEL_LOGIN }}
+  GITHUB_TOKEN: ${{ secrets.GH_SLONIK }}
+  CLOUDSMITH_TOKEN: ${{ secrets.CLOUDSMITH_READ_ALL }}
+  FOUNDATION: "1"
+  foundation_packaging_revision: "1"
+  BARMAN_REF: ${{ inputs.barman-ref || github.ref }}
+  PACKAGING_REF: ${{ inputs.packaging-ref || 'master' }}
 
 jobs:
   prepare:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    outputs:
+      version: ${{ toJson(steps.get-version.outputs.version) }}
+      extra-version: ${{ toJson(steps.get-version.outputs.extra-version) }}
+      serialized: ${{ steps.serialize.outputs.serial }}
+
     steps:
-      - name: Checkout code
+      - name: Checkout foundation repository
         uses: actions/checkout@v4
+        with:
+          repository: EnterpriseDB/foundation-packaging
+          ref: ${{ env.FOUNDATION_VER }}
+          token: ${{ env.GITHUB_TOKEN }}
+          path: foundation
+
+      - name: Get foundation config
+        uses: ./foundation/actions/get/foundation-config
+
+      - name: Checkout barman source code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: src
+          ref: ${{ env.BARMAN_REF }}
+          token: ${{ env.GITHUB_TOKEN }}
+
+      - name: Get-packaging files
+        id: get-packaging-files
+        uses: ./foundation/actions/get/packaging-files
+        with:
+          packaging-repo: EnterpriseDB/barman-packaging
+          packaging-repo-ref: ${{ env.PACKAGING_REF }}
+
+      - name: Get Revision
+        uses: ./foundation/actions/get/package-revision
+
+      - name: Get maturity
+        id: get-maturity
+        uses: ./foundation/actions/get/maturity
+        with:
+          maturity: ${{ inputs.maturity }}
+
+      # Generates two env variables:
+      # env.VERSION (ex: 2.3.0)
+      # env.EXTRA_VERSION ('.dev1', '')
+      - name: Get version
+        id: get-version
+        uses: ./foundation/actions/get/version
+        with:
+          use-file: packaging/get-version.sh
+
+      # Create tarball barman-${VERSION}(.${EXTRA_VERSION}).tar.bz2 and save it as artifact 'source-tar'
+      - name: Get Source Tar
+        uses: ./foundation/actions/get/source-archive
+        with:
+          source-dir: src
+          use-file: packaging/foundation-generate-sources.sh
+
+      - name: Upload dist for pypi delivery
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: ./dist
+          if-no-files-found: error
+
+      # This step can be removed when Jenkins pipeline is disabled
+      # barman.foundationspectemplate should be renamed barman.spec at that point.
+      - name: Pre packaging
+        uses: ./foundation/actions/utils/pre-packaging
+        with:
+          use-script: |
+            mv packaging/rpm/barman.foundationspectemplate packaging/rpm/barman.spec
+
+      # Serialize the env to the output for matrix to use it
+      - name: Serialize env
+        id: serialize
+        uses: ./foundation/actions/environment/serialize
+        with:
+          secret: ${{ secrets.PASSPHRASE }}
+
+  generate-jobs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: prepare
+
+    outputs:
+      matrix-json: ${{ steps.get-matrix.outputs.matrix-json }}
+
+    steps:
+      - name: Checkout foundation repository
+        uses: actions/checkout@v4
+        with:
+          repository: EnterpriseDB/foundation-packaging
+          ref: ${{ env.FOUNDATION_VER }}
+          token: ${{ env.GITHUB_TOKEN }}
+          path: foundation
+
+      - name: get packaging from artifacts
+        uses: ./foundation/actions/utils/download-tar
+        with:
+          artifact-name: packaging-config
+          download-path: packaging
+
+      - name: Checkout barman source code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: src
+          ref: ${{ env.BARMAN_REF }}
+          token: ${{ env.GITHUB_TOKEN }}
+
+      - name: Get Matrix
+        id: get-matrix
+        uses: ./foundation/actions/linux/job-generation/build-matrix
+        with:
+          # Workflow file and inputs
+          workflow-file: "${{ github.workspace }}/packaging/.github/workflows/packaging.yml"
+          workflow-inputs-json: ${{ toJson(inputs) }}
+          # YAML Configuration files
+          images-config-file: "${{ github.workspace }}/packaging/images-config.yml"
+
+          # (Optional) Overrides to apply to all matrix entries
+          matrix-overrides-json: |
+            {
+            }
+
+          # (Optional) Additional fields to add to each matrix entry
+          additional-matrix-fields-json: |
+            {
+              "serialized": "${{ needs.prepare.outputs.serialized }}"
+            }
+
+          # (Optional) JSON debug file
+          json-output-file: ${{ github.workspace }}/artifacts/get_matrix.json
+
+      - name: Print generated matrix
+        run: |
+          echo "matrix-json content  '${{ steps.get-matrix.outputs.matrix-json }}'"
+          echo "displaying get-matrix "
+          cat "${{ github.workspace }}/artifacts/get_matrix.json"
+
+  package:
+    name: ${{ matrix.name }}
+    needs: generate-jobs
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.generate-jobs.outputs.matrix-json) }}
+
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout foundation repository
+        if: ${{ matrix.architecture == 'amd64' }}
+        uses: actions/checkout@v4
+        with:
+          repository: EnterpriseDB/foundation-packaging
+          ref: ${{ env.FOUNDATION_VER }}
+          token: ${{ env.GITHUB_TOKEN }}
+          path: foundation
+
+      - name: Deserialize env
+        if: ${{ matrix.architecture == 'amd64' }}
+        id: deserialize
+        uses: ./foundation/actions/environment/deserialize
+        with:
+          secret: ${{ secrets.PASSPHRASE }}
+          serialized: ${{ matrix.serialized }}
+
+      - name: packaging
+        if: ${{ matrix.architecture == 'amd64' }}
+        uses: ./foundation/actions/linux/package/
+        with:
+          distro-name: ${{ matrix.distro }}
+          distro-version: ${{ matrix.distro-version }}
+          distro-arch: ${{ matrix.architecture }}
+          type: ${{ matrix.package-type }}
+
+  enrich-packaging-matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [prepare, generate-jobs]
+
+    outputs:
+      matrix-json: ${{ steps.build-matrix.outputs.matrix-json }}
+
+    steps:
+      - name: Build Matrix
+        id: build-matrix
+        run: |
+          print("::echo::on")
+          print("::group::enrich matrix")
+          import json, os
+          input_matrix = json.loads(os.environ.get("INPUT_MATRIX", None))
+          new_matrix = []
+          pg_flavours = ["epas", "postgres"]
+          pg_versions = [12, 13, 14, 15, 16]
+          tde_states = [False, True]
+          for context in input_matrix:
+            for pg_flavour in pg_flavours:
+              for pg_version in pg_versions:
+                for with_tde in tde_states:
+                  # Skip all but one combination of pg_flavour, pg_version and
+                  # with_tde for minimal smoke tests because these variables are
+                  # irrelevant for the install-only tests.
+                  if context["smoke-tests"] == "minimal":
+                    if (
+                      pg_version != pg_versions[-1] or
+                      pg_flavour != pg_flavours[-1] or
+                      with_tde
+                    ):
+                      continue
+                  if (
+                    context["smoke-tests"] == "legacy" and
+                    context["architecture"] == "s390x"
+                  ):
+                    # Skip legacy smoke tests on s390
+                    continue
+                  if with_tde and (pg_flavour == "postgres" or pg_version < 15):
+                    # Do not test with TDE with OSS PostgreSQL or any PG before
+                    # version 15
+                    continue
+                  # Do not test with EPAS versions earlier than 15.
+                  if pg_flavour == "epas" and pg_version < 15:
+                    continue
+                  if pg_flavour == "postgres" and context["architecture"] == "ppc64le":
+                    # Do not test with PostgreSQL on unsupported platform/arch combinations
+                    if (
+                        context["distro"] == "sles" or
+                        (context["distro"] == "el" and context["distro-version"] == "9")
+                    ):
+                      continue
+                  elem = context.copy()
+                  elem["pg-flavour"] = pg_flavour
+                  elem["pg-version"] = pg_version
+                  elem["with-tde"] = str(with_tde).lower()
+                  elem["name"] += "_{}_{}{}".format(
+                    pg_flavour,
+                    pg_version,
+                    with_tde and "_with-tde" or ""
+                  )
+                  new_matrix.append(elem)
+
+                  # Adding OL9 and AlmaLinux9 to the smoke tests using el9 as base and
+                  # minimal smoke tests are requested
+                  if (
+                    context["distro"] == "el" and
+                    context["distro-version"] == "9" and
+                    context["architecture"] == "amd64" and
+                    context["smoke-tests"] == "minimal"
+                  ):
+                    for compatible_el in ('oraclelinux', ):
+                      extra_el = context.copy()
+                      extra_el["distro"] = compatible_el
+                      extra_el["name"] += "_{}_{}_{}{}".format(
+                        compatible_el,
+                        pg_flavour,
+                        pg_version,
+                        with_tde and "_with-tde" or ""
+                      )
+                      new_matrix.append(extra_el)
+
+          new_matrix_str = json.dumps(new_matrix)
+          output_file = os.getenv('GITHUB_OUTPUT')
+          with open(output_file, "a") as myfile:
+              myfile.write(f"matrix-json={new_matrix_str}")
+          print("::endgroup::")
+        shell: python
+        env:
+          INPUT_MATRIX: ${{ needs.generate-jobs.outputs.matrix-json }}
+
+      - name: show output matrix
+        run: |
+          echo "'${{ steps.build-matrix.outputs.matrix-json }}'"
+
+  smoke-tests:
+    name: smoke-${{ matrix.name }}
+    needs: [package, enrich-packaging-matrix]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.enrich-packaging-matrix.outputs.matrix-json) }}
+
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout foundation repository
+        uses: actions/checkout@v4
+        with:
+          repository: EnterpriseDB/foundation-packaging
+          ref: ${{ env.FOUNDATION_VER }}
+          token: ${{ env.GITHUB_TOKEN }}
+          path: foundation
+
+      - name: get packaging from artifacts
+        uses: ./foundation/actions/utils/download-tar
+        with:
+          download-path: packaging-config
+          artifact-name: packaging-config
+
+      - name: Checkout download-artifact repository
+        uses: actions/checkout@v4
+        with:
+          repository: "EnterpriseDB/download-artifact"
+          token: ${{ env.GITHUB_TOKEN }}
+          path: ./third-party-actions/github/download-artifact
+
+      # We need to use this custom action as the `builds` artifact is created by the
+      # Foundation framework using also a custom action for uploading.
+      - name: Download builds artifact
+        uses: ./third-party-actions/github/download-artifact
+        with:
+          name: builds
+          path: packages
+
+      - name: Checkout foundation-test-runner repository branch/tag ${{ env.FOUNDATION_TESTRUNNER_VER }}
+        uses: actions/checkout@v4
+        with:
+          repository: EnterpriseDB/foundation-test-runner
+          ref: ${{ env.FOUNDATION_TESTRUNNER_VER }}
+          token: ${{ env.GITHUB_TOKEN }}
+          path: foundation-test
+
+      - name: Setup smoke tests container
+        if: >
+          matrix.smoke-tests == 'minimal' &&
+          contains(fromJSON('["oraclelinux", "almalinux"]'), matrix.distro) == false
+        uses: ./foundation-test/actions/container/setup
+        with:
+          distro: ${{ matrix.distro }}
+          distro-version: ${{ matrix.distro-version }}
+          architecture: ${{ matrix.architecture }}
+          additional-options: "--volume $GITHUB_WORKSPACE/packages:/packages"
+
+      - name: Setup smoke tests container for OracleLinux or AlmaLinux
+        if: >
+          matrix.smoke-tests == 'minimal' &&
+          contains(fromJSON('["oraclelinux", "almalinux"]'), matrix.distro) == true
+        uses: ./foundation-test/actions/container/setup
+        with:
+          distro: ${{ matrix.distro }}
+          distro-version: ${{ matrix.distro-version }}
+          architecture: ${{ matrix.architecture }}
+          additional-options: "--volume $GITHUB_WORKSPACE/packages:/packages"
+          image-name: ghcr.io/enterprisedb/platform/testing/${{ matrix.distro }}/${{ matrix.architecture }}:${{ matrix.distro-version }}
+
+      - name: Fix up runner for OracleLinux or AlmaLinux version 9
+        if: >
+          matrix.smoke-tests == 'minimal' &&
+          contains(fromJSON('["oraclelinux", "almalinux"]'), matrix.distro) == true &&
+          matrix.distro-version == '9'
+        uses: ./foundation/actions/linux/container/execute
+        with:
+          script: |
+            # Create the expected home dir for the runner
+            mkdir -p /home/runner
+            # Create a fake sudo because we are root in these images and there's no sudo
+            cat << EOF > /usr/bin/sudo
+            #!/usr/bin/bash
+            "\$@"
+            EOF
+            chmod 750 /usr/bin/sudo
+      - name: Copy relevant files containing the smoke-tests
+        if: matrix.smoke-tests == 'minimal'
+        run: |
+          docker cp -a packaging-config ${{ env.CONTAINER_NAME }}:/home/runner
+
+      - name: Run minimal smoke tests
+        if: matrix.smoke-tests == 'minimal'
+        uses: ./foundation/actions/linux/container/execute
+        with:
+          script: |
+            bash /home/runner/packaging-config/smoke-tests/minimal-foundation-smoke-tests.sh
+
+      - name: Docker Login
+        if: matrix.smoke-tests == 'legacy'
+        run: |
+          echo ${{ secrets.GH_SLONIK }} | docker login ghcr.io -u edb-slonik --password-stdin
+
+      - name: Setup qemu
+        if: matrix.smoke-tests == 'legacy'
+        run: |
+          docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
+
+      - name: Run legacy smoke tests
+        if: matrix.smoke-tests == 'legacy'
+        shell: bash
+        run: |
+          set -x
+          cd packaging-config/smoke-tests
+          ./foundation_smoke_test.sh \
+              ${{ matrix.distro }} \
+              ${{ matrix.distro-version }} \
+              ${{ matrix.pg-flavour }} \
+              ${{ matrix.pg-version }} \
+              ${{ matrix.with-tde }} \
+              ${{ matrix.architecture }} \
+              ${{ github.workspace }}/packages/${{ matrix.distro }}-${{ matrix.distro-version }}-${{ matrix.architecture }}/*.${{ matrix.package-type }}
+
+  manifest:
+    needs: [package, prepare]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout foundation repository
+        uses: actions/checkout@v4
+        with:
+          repository: EnterpriseDB/foundation-packaging
+          ref: ${{ env.FOUNDATION_VER }}
+          token: ${{ env.GITHUB_TOKEN }}
+          path: foundation
+
+      - name: Deserialize env
+        id: deserialize
+        uses: ./foundation/actions/environment/deserialize
+        with:
+          secret: ${{secrets.PASSPHRASE}}
+          serialized: ${{ needs.prepare.outputs.serialized }}
+
+      - name: Manifest
+        uses: ./foundation/actions/publish/manifest
+
+  conveyor-upload:
+    needs: [manifest, smoke-tests]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout foundation repository
+        uses: actions/checkout@v4
+        with:
+          repository: EnterpriseDB/foundation-packaging
+          ref: ${{ env.FOUNDATION_VER }}
+          token: ${{ env.GITHUB_TOKEN }}
+          path: foundation
+
+      - name: Upload
+        uses: ./foundation/actions/publish/conveyor-upload
+
+  # TODO: define how we handle this now that the packaging workflow is in the source code repo.
+  # documentation:
+  #   needs: [manifest, smoke-tests]
+  #   uses: ./.github/workflows/documentation-build-publish.yml
+  #   with:
+  #     barman-ref: ${{inputs.barman-ref}}
+  #   secrets: inherit
+
+  # TODO: set up the PYPI_API_TOKEN secret
+  publish-pypi:
+    if: |
+      inputs.maturity == 'release' &&
+      startsWith(inputs.barman-ref, 'release/') &&
+      github.ref_type == 'tag' &&
+      startsWith(github.ref_name, 'release/')
+    runs-on: ubuntu-latest
+    needs: [prepare, smoke-tests, manifest, conveyor-upload]
+    steps:
+      - name: Retrieve dist for Pypi
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Remove md5 file from dist
+        run: |
+          rm dist/*.tar.gz.md5
+        shell: bash
+
+      - name: Publish package
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          password: ${{ secrets.PYPI_API_TOKEN }}
