@@ -1,0 +1,74 @@
+name: Publish documentation
+description: |
+  Create documentation for barman
+
+
+inputs:
+  documentation-name:
+    description: Name of the documentation artefact to download
+    required: true
+
+  documentation-pages-token:
+    description: Token to use for documentation repository commits
+    required: true
+
+  barman-version:
+    description: version of the documentation to publish
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    - name: Checkout barman-docs repository
+      uses: actions/checkout@v4
+      with:
+        repository: EnterpriseDB/barman-docs.github.io
+        ref: main
+        path: barman-docs
+        token: ${{ inputs.documentation-pages-token }}
+    - name: verify version does not exist already
+      run: |
+        import os
+        destination_dir = os.path.join("barman-docs/static/release/${{ inputs.barman-version }}")
+        if os.path.isdir(destination_dir):
+            print("Cannot publish documentation: Version already exist {}.".format(destination_dir))
+            exit(1)
+      shell: python
+    - name: Download documentation
+      uses: actions/download-artifact@v3
+      with:
+        name: documentation
+        path: barman-docs/static/release/${{ inputs.barman-version }}
+    - name: Update latest version
+      run: |
+        sed -i -e "s/version: .*/version: ${{ inputs.barman-version }}/g" barman-docs/content/release/latest.md
+      shell: bash
+    - name: Commit/Show changes
+      run: |
+        ls barman-docs/static/release/${{ inputs.barman-version }}
+      shell: bash
+    - name: Commit changes
+      uses: EndBug/add-and-commit@v9
+      with:
+        add: '["static/release/${{ inputs.barman-version }}", "content/release/latest.md"]'
+        cwd: ./barman-docs
+        default_author: github_actions
+        message: "Add documentation for ${{ inputs.barman-version }}"
+        push: false
+    - name: Create Pull Request
+      id: cpr
+      uses: peter-evans/create-pull-request@v4
+      with:
+        base: main
+        branch: dev/doc_${{ inputs.barman-version }}
+        path: ./barman-docs
+        title: "Documentation for ${{ inputs.barman-version }}"
+        token: ${{ inputs.documentation-pages-token }}
+        team-reviewers: |
+          barman-team
+    - name: Check outputs
+      if: ${{ steps.cpr.outputs.pull-request-number }}
+      run: |
+        echo "Pull Request Number - ${{ steps.cpr.outputs.pull-request-number }}"
+        echo "Pull Request URL - ${{ steps.cpr.outputs.pull-request-url }}"
+      shell: bash

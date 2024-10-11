@@ -529,13 +529,12 @@ jobs:
       - name: Upload
         uses: ./foundation/actions/publish/conveyor-upload
 
-  # TODO: define how we handle this now that the packaging workflow is in the source code repo.
-  # documentation:
-  #   needs: [manifest, smoke-tests]
-  #   uses: ./.github/workflows/documentation-build-publish.yml
-  #   with:
-  #     barman-ref: ${{inputs.barman-ref}}
-  #   secrets: inherit
+  documentation:
+    needs: [manifest, smoke-tests]
+    uses: ./.github/workflows/documentation.yml
+    with:
+      barman-ref: ${{inputs.barman-ref}}
+    secrets: inherit
 
   # TODO: set up the PYPI_API_TOKEN secret
   publish-pypi:
