@@ -143,7 +143,8 @@ jobs:
         with:
           use-file: packaging/get-version.sh
 
-      # Create tarball barman-${VERSION}(.${EXTRA_VERSION}).tar.bz2 and save it as artifact 'source-tar'
+      # Create tarball barman-${VERSION}(.${EXTRA_VERSION}).tar.bz2 and save it as
+      # artifact 'source-tar'
       - name: Get Source Tar
         uses: ./foundation/actions/get/source-archive
         with:
@@ -208,7 +209,7 @@ jobs:
         uses: ./foundation/actions/linux/job-generation/build-matrix
         with:
           # Workflow file and inputs
-          workflow-file: "${{ github.workspace }}/packaging/.github/workflows/packaging.yml"
+          workflow-file: ./src/.github/workflows/packaging.yml
           workflow-inputs-json: ${{ toJson(inputs) }}
           # YAML Configuration files
           images-config-file: "${{ github.workspace }}/packaging/images-config.yml"
