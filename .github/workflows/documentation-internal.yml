@@ -1,0 +1,123 @@
+name: Documentation workflow
+
+on:
+  workflow_dispatch:
+    inputs:
+      barman-ref:
+        description: Barman branch/ref name
+        default: internal
+        required: false
+        type: string
+
+  workflow_call:
+    inputs:
+      barman-ref:
+        description: Barman branch/ref name
+        default: internal
+        required: false
+        type: string
+
+jobs:
+  build:
+    name: Build documentation for ${{inputs.barman-ref}}
+    runs-on: ubuntu-latest
+    outputs:
+      documentation: ${{ steps.set-artifacts.outputs.html }}
+    steps:
+      - name: Checkout Barman source code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: src
+          ref: ${{inputs.barman-ref}}
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: edb-slonik
+          password: ${{ secrets.GH_SLONIK }}
+      - name: Get docker image name and tag (SPHINX_IMAGE)
+        run: |
+          # shellcheck disable=SC2086
+          version="$(grep '__version__' ./src/barman/version.py | sed -E 's/.*"([^"]+)".*/\1/')"
+          # shellcheck disable=SC2086
+          echo "SPHINX_IMAGE=ghcr.io/enterprisedb/barman/barman-sphinx:${version}" >> $GITHUB_ENV
+        shell: bash
+      - name: Pull docker image if available
+        id: pull-docker-image
+        continue-on-error: true
+        run: |
+          docker pull "${{ env.SPHINX_IMAGE }}"
+        shell: bash
+      - name: Build and push docker image if pull failed
+        id: build-and-push-docker-image
+        if: "steps.pull-docker-image.outcome == 'failure'"
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ github.workspace }}/src/new_docs
+          tags: ${{ env.SPHINX_IMAGE }}
+          push: true
+      - name: Build docs and artefacts with sphinx (HTML and PDF)
+        run: ./build
+        shell: bash
+        working-directory: ${{ github.workspace }}/src/new_docs/build
+        env:
+          BASEDIR: ${{ github.workspace }}/src
+          SPHINX_IMAGE: "${{ env.SPHINX_IMAGE }}"
+      - name: Check outputs from the build
+        run: |
+          ls -l ${{ github.workspace }}/src/new_docs/dist
+        shell: bash
+      - name: Upload pdf documentation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual.pdf
+          path: ${{ github.workspace }}/src/new_docs/dist/manual.pdf
+          if-no-files-found: error
+      # This artifact is not shipped as part of the HTML build that is used in the next
+      # publish-docs job. This artifact is manually uploaded during the release process.
+      - name: Remove PDF from source
+        run: |
+          rm  ${{ github.workspace }}/src/new_docs/dist/manual.pdf
+        shell: bash
+      - name: Upload html documentation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: documentation
+          path: ${{ github.workspace }}/src/new_docs/dist
+          if-no-files-found: error
+      - name: Define html and pdf artifacts
+        id: set-artifacts
+        run: |
+          # shellcheck disable=SC2086
+          echo "html=documentation" >> $GITHUB_OUTPUT
+          # shellcheck disable=SC2086
+          echo "pdf=manual.pdf" >> $GITHUB_OUTPUT
+        shell: bash
+
+  publish-docs:
+    if: startsWith(inputs.barman-ref, 'release/')
+    name: Publish documentation for ${{inputs.barman-ref}}
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Define version
+        id: set_version
+        run: |
+          # shellcheck disable=SC2086
+          echo "version=${RELEASE#release/}" >> $GITHUB_OUTPUT
+        shell: bash
+        env:
+          RELEASE: ${{ inputs.barman-ref }}
+      - name: Checkout barman source code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: src
+          ref: ${{inputs.barman-ref}}
+      - name: Publish documentation
+        uses: ./src/.github/actions/publish-docs
+        with:
+          documentation-name: ${{needs.build.outputs.documentation}}
+          documentation-pages-token: ${{ secrets.GH_SLONIK }}
+          barman-version: ${{ steps.set_version.outputs.version }}

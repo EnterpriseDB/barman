@@ -532,7 +532,7 @@ jobs:
 
   documentation:
     needs: [manifest, smoke-tests]
-    uses: ./.github/workflows/documentation.yml
+    uses: ./.github/workflows/documentation-internal.yml
     with:
       barman-ref: ${{inputs.barman-ref}}
     secrets: inherit
