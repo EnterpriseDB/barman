@@ -7,16 +7,20 @@ on:
         branches:
             - internal
         types: ["closed"]
+
+    workflow_dispatch:
+        inputs:
+            pr-number:
+                description: Barman pr url number
+                required: true
+                type: string
+
 jobs:
     import-pr-to-master:
         runs-on: ubuntu-latest
         name: Import PR to master
         if: github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'port-to-master')
         steps:
-            - name: Checkout
-              uses: actions/checkout@v4
-              with:
-                  fetch-depth: 0
             - name: Autoport PR to master
               uses: kiegroup/git-backporting@v4.8.1
               with:
@@ -24,5 +28,20 @@ jobs:
                   pull-request: ${{ github.event.pull_request.url }}
                   auth: ${{ github.token }}
                   no-squash: true
+                  auto-no-squash: false
                   body-prefix: "**Master branch auto-port of:** ${{  github.event.pull_request.html_url }}\r\n"
-                  body: "${{ github.event.pull_request.body }}"
+
+    manual-import-pr-to-master:
+        runs-on: ubuntu-latest
+        name: Manual import of a PR to master
+        if: github.event_name == 'workflow_dispatch'
+        steps:
+            - name: Manual Autoport PR to master
+              uses: kiegroup/git-backporting@v4.8.1
+              with:
+                  target-branch: master
+                  pull-request: https://api.github.com/repos/EnterpriseDB/barman-internal/pulls/${{ inputs.pr-number }}
+                  auth: ${{ github.token }}
+                  no-squash: true
+                  auto-no-squash: false
+                  body-prefix: "**Master branch auto-port of:** https://github.com/EnterpriseDB/barman-internal/pull/${{  github.event.pull_request.html_url }}\r\n"
