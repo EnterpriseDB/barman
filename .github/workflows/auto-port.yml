@@ -18,7 +18,7 @@ jobs:
               with:
                   fetch-depth: 0
             - name: Autoport PR to master
-              uses: kiegroup/git-backporting@main
+              uses: kiegroup/git-backporting@v4.8.1
               with:
                   target-branch: master
                   pull-request: ${{ github.event.pull_request.url }}
