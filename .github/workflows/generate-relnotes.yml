@@ -1,0 +1,99 @@
+name: Build release notes for a new version
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version that is being released.
+        required: true
+        type: string
+
+      date:
+        description: Release date in the format 'yyyy-mm-dd'.
+        required: true
+        type: string
+
+      base_branch:
+        description: >
+          Base branch from repository. Will be used to create a new branch from,
+          and as head for the PR that will be created after applying changes.
+        required: true
+        type: string
+        default: internal
+
+env:
+  SOURCE_REPO_PATH: source_repo
+  RELNOTES_DIRECTORY_NAME: ${{ vars.RELNOTES_DIRECTORY }}
+  RELNOTES_DIRECTORY_PATH: source_repo/${{ vars.RELNOTES_DIRECTORY }}
+  RELNOTES_FILE_NAME: ${{ vars.RELNOTES_FILE }}
+  RELNOTES_FILE_PATH: source_repo/${{ vars.RELNOTES_FILE }}
+  RELNOTES_BRANCH: release_notes/${{ inputs.version }}
+  RELNOTES_GIT_USER_NAME: ${{ vars.RELNOTES_GIT_USER_NAME }}
+  RELNOTES_GIT_USER_EMAIL: ${{ vars.RELNOTES_GIT_USER_EMAIL }}
+
+jobs:
+  update_relnotes:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          path: ${{ env.SOURCE_REPO_PATH }}
+          ref: ${{ inputs.base_branch }}
+
+      - name: Checkout repo-actions
+        uses: actions/checkout@v4
+        with:
+          repository: EnterpriseDB/repo-actions
+          path: .github/repo-actions
+          ref: v1
+          token: ${{ secrets.GH_SLONIK }}
+
+      - name: Start a new branch from main
+        run: |
+          cd ${{ env.SOURCE_REPO_PATH }}
+          git switch -c ${{ env.RELNOTES_BRANCH }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install -r ${{ env.SOURCE_REPO_PATH }}/.github/workflows/relnotes/requirements.txt
+
+      - name: Update release notes
+        run: |
+          python ${{ env.SOURCE_REPO_PATH }}/.github/workflows/relnotes/update_relnotes.py \
+            -s "${{ env.RELNOTES_DIRECTORY_PATH }}" \
+            -o "${{ env.RELNOTES_FILE_PATH }}" \
+            -v "${{ inputs.version }}" \
+            -d "${{ inputs.date }}"
+
+      - name: Clean up release notes YAML files
+        run: |
+          find "${{ env.RELNOTES_DIRECTORY_PATH }}" -type f \( -iname "*.yaml" -o -iname "*.yml" \) -print -delete
+
+      - name: Add changes, commit and push new branch
+        run: |
+          cd ${{ env.SOURCE_REPO_PATH }}
+          git config user.name "${{ env.RELNOTES_GIT_USER_NAME }}"
+          git config user.email "${{ env.RELNOTES_GIT_USER_EMAIL }}"
+          git add "${{ env.RELNOTES_DIRECTORY_NAME }}"
+          git add "${{ env.RELNOTES_FILE_NAME }}"
+          git commit -m "Automated release notes for ${{ inputs.version }}"
+
+      # This step will create a PR if one does not exist yet, otherwise update
+      # an existing PR with a force push.
+      - name: Create a PR with the release notes
+        uses: ./.github/repo-actions/create-pull-request
+        with:
+          # Use a token with permission to create/update PR in Barman
+          token: ${{ secrets.GH_SLONIK }}
+          path: ${{ env.SOURCE_REPO_PATH }}
+          head: ${{ env.RELNOTES_BRANCH }}
+          repo: ${{ github.repository }}
+          base: ${{ inputs.base_branch }}
+          pr_title: 'Automated release notes for ${{ inputs.version }}'
+          git_pre_action: force-push
