@@ -144,16 +144,23 @@ You can find the entire and detailed release process below.
       # checkout and update the internal branch
       git checkout internal
       git pull
-      
+
       # create a branch for preparing the release
-      # here we use 3.12.0 as an example
+      # here we use 3.12.0 as an example.
+      # It should always follow the pattern format 'prepare-release/${release_version}'.
       git checkout -b prepare-release/3.12.0
       ```
 
    2. Update the version, date and docs in the repo:
 
       ```bash
-      ./internal/set-version.sh -r 3.12.0
+      # If the -D option is used, you need access to the Docker image which contains the
+      # environment to build the docs with Sphinx. The DIMAGE env variable specifies
+      # the image, and you need to be logged into GHCR before running the set-version.sh
+      # script (AKA run 'docker login ghcr.io').
+      # If you don't want to build the docs through Docker, but rather build it locally,
+      # omit the -D flag and the DIMAGE env variable in the command.
+      DIMAGE=ghcr.io/enterprisedb/barman/barman-sphinx:latest internal/set-version.sh -r 3.12.0 -D
       ```
 
    3. Update the following files, if necessary:
