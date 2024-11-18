@@ -54,37 +54,37 @@ jobs:
         if: "steps.pull-docker-image.outcome == 'failure'"
         uses: docker/build-push-action@v6
         with:
-          context: ${{ github.workspace }}/src/new_docs
+          context: ${{ github.workspace }}/src/docs
           tags: ${{ env.SPHINX_IMAGE }}
           push: true
       - name: Build docs and artefacts with sphinx (HTML and PDF)
         run: ./build
         shell: bash
-        working-directory: ${{ github.workspace }}/src/new_docs/build
+        working-directory: ${{ github.workspace }}/src/docs/build
         env:
           BASEDIR: ${{ github.workspace }}/src
           SPHINX_IMAGE: "${{ env.SPHINX_IMAGE }}"
       - name: Check outputs from the build
         run: |
-          ls -l ${{ github.workspace }}/src/new_docs/dist
+          ls -l ${{ github.workspace }}/src/docs/dist
         shell: bash
       - name: Upload pdf documentation artifact
         uses: actions/upload-artifact@v4
         with:
           name: manual.pdf
-          path: ${{ github.workspace }}/src/new_docs/dist/manual.pdf
+          path: ${{ github.workspace }}/src/docs/dist/manual.pdf
           if-no-files-found: error
       # This artifact is not shipped as part of the HTML build that is used in the next
       # publish-docs job. This artifact is manually uploaded during the release process.
       - name: Remove PDF from source
         run: |
-          rm  ${{ github.workspace }}/src/new_docs/dist/manual.pdf
+          rm  ${{ github.workspace }}/src/docs/dist/manual.pdf
         shell: bash
       - name: Upload html documentation artifact
         uses: actions/upload-artifact@v4
         with:
           name: documentation
-          path: ${{ github.workspace }}/src/new_docs/dist
+          path: ${{ github.workspace }}/src/docs/dist
           if-no-files-found: error
       - name: Define html and pdf artifacts
         id: set-artifacts
