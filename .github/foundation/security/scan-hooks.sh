@@ -57,6 +57,12 @@ fi
 if [ "${FS_SCANNER}" = "sonarqube" ]; then
     case "${FS_SCANNER_STAGE}" in
         "pre")
+            # foundation-security SQ scanner expects the sonar-project.properties file
+            # to live in the root of the repository. As we maintain that file in a
+            # separate directory, we make this copy here to the expected location.
+            echo "Copy sonar-project.properties"
+            cp internal/sonar-project.properties sonar-project.properties
+
             echo "Create coverage report"
             mkdir -p coverage-reports
             python -m pip install -r tests/requirements_dev.txt

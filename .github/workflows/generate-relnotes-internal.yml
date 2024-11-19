@@ -61,11 +61,11 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install -r ${{ env.SOURCE_REPO_PATH }}/.github/workflows/relnotes/requirements.txt
+          pip install -r ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/relnotes/requirements.txt
 
       - name: Update release notes
         run: |
-          python ${{ env.SOURCE_REPO_PATH }}/.github/workflows/relnotes/update_relnotes.py \
+          python ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/relnotes/update_relnotes.py \
             -s "${{ env.RELNOTES_DIRECTORY_PATH }}" \
             -o "${{ env.RELNOTES_FILE_PATH }}" \
             -v "${{ inputs.version }}" \

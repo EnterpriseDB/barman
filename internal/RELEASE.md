@@ -77,12 +77,12 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
 5. Check that all the workflows are green on branch `internal`:
 
-   * [Foundation packaging](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging.yml)
-   * [Unit tests](https://github.com/EnterpriseDB/barman-internal/actions/workflows/main.yml)
+   * [Foundation packaging](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml)
+   * [Unit tests](https://github.com/EnterpriseDB/barman-internal/actions/workflows/main-internal.yml)
    * [Linters](https://github.com/EnterpriseDB/barman-internal/actions/workflows/linter-internal.yml)
-   * [SonarQube scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan.yml)
-   * [Black Duck scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/blackduck-scan.yml)
-   * [Trufflehog scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/trufflehog-scan.yml)
+   * [SonarQube scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml)
+   * [Black Duck scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/blackduck-scan-internal.yml)
+   * [Trufflehog scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/trufflehog-scan-internal.yml)
 
 6. Check that all the relevant [barman-packaging PRs](https://github.com/EnterpriseDB/barman-internal-packaging/pulls)
    are merged.
@@ -112,7 +112,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
 You can find the entire and detailed release process below.
 
-1. Run the [release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/generate-relnotes.yml).
+1. Run the [release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/generate-relnotes-internal.yml).
    Fill in the following parameters:
 
    * `Version that is being released`: the Barman version, e.g. `3.12.0`.
@@ -125,7 +125,7 @@ You can find the entire and detailed release process below.
    the release notes, add the `port-to-master` label, and merge it into the `internal`
    branch.
 
-3. Once a new PR is created by the [Auto port PR to master](https://github.com/EnterpriseDB/barman-internal/actions/workflows/auto-port.yml)
+3. Once a new PR is created by the [Auto port PR to master](https://github.com/EnterpriseDB/barman-internal/actions/workflows/auto-port-internal.yml)
    workflow, review and merge it into `master`.
 
 4. Create a PR to update the DEB and RPM changelogs in the [barman-packaging](https://github.com/EnterpriseDB/barman-packaging)
@@ -153,7 +153,7 @@ You can find the entire and detailed release process below.
    2. Update the version, date and docs in the repo:
 
       ```bash
-      ./scripts/set-version.sh -r 3.12.0
+      ./internal/set-version.sh -r 3.12.0
       ```
 
    3. Update the following files, if necessary:
@@ -169,7 +169,7 @@ You can find the entire and detailed release process below.
 6. Review the PR created in the previous step, add the `port-to-master` label, and
    merge it into the `internal` branch, if it looks fine.
 
-7. Once a new PR is created by the [Auto port PR to master](https://github.com/EnterpriseDB/barman-internal/actions/workflows/auto-port.yml)
+7. Once a new PR is created by the [Auto port PR to master](https://github.com/EnterpriseDB/barman-internal/actions/workflows/auto-port-internal.yml)
    workflow, review and merge it into `master`.
 
 8. Tag the `master` branch of the [barman-packaging](https://github.com/EnterpriseDB/barman-packaging)
@@ -214,7 +214,7 @@ You can find the entire and detailed release process below.
     git pull
     
     # create and push the tag
-    ./scripts/release.sh
+    ./internal/release.sh
     # In this example the script created a tag named release/3.12.0. Update accordingly
     git push origin release/3.12.0
     ```
@@ -223,7 +223,7 @@ You can find the entire and detailed release process below.
     so it uses the final tag on the `master` branch of `barman-internal instead of the
     release candidate tag.
 
-12. Run the [Foundation packaging workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging.yml).
+12. Run the [Foundation packaging workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml).
     Fill the following parameters:
 
     * `Barman branch/ref name`: with the [barman-internal master](https://github.com/EnterpriseDB/barman-internal)
@@ -244,7 +244,7 @@ You can find the entire and detailed release process below.
     * Build and upload several artifacts to GitHub, including the PDF documentation and
       the Barman dist files.
 
-13. Monitor the [Foundation packaging workflow run](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging.yml).
+13. Monitor the [Foundation packaging workflow run](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml).
     Once all jobs in the run, including `Publish packages`, have green flags, check if
     the packages reached the `staging_community360`, `staging_standard`, and
     `staging_enterprise` Cloudsmith repos. You can do that using either of the following
@@ -382,7 +382,7 @@ You can find the entire and detailed release process below.
 
 2. Get the key people (at least the PM of the Barman project plus the manager of the
    team) to review the PR created in the previous step plus the PR created by the
-   [Foundation packaging workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging.yml)
+   [Foundation packaging workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml)
    on [barman-docs.github.io PRs](https://github.com/EnterpriseDB/barman-docs.github.io/pulls).
 
 3. Once the key people is ok about the changes introduced by both PRs, merge them, so

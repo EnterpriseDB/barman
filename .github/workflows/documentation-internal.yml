@@ -114,7 +114,7 @@ jobs:
           path: src
           ref: ${{inputs.barman-ref}}
       - name: Publish documentation
-        uses: ./src/.github/actions/publish-docs
+        uses: ./src/.github/internal/actions/publish-docs
         with:
           documentation-name: ${{needs.build.outputs.documentation}}
           documentation-pages-token: ${{ secrets.GH_SLONIK }}

@@ -71,7 +71,7 @@ jobs:
           #   to be changing them.
           # * Markdown files under `old_docs` directory, which belong to the
           #   old docs, and are going to be removed soon.
-          FILTER_REGEX_EXCLUDE: '\.github/workflows/[^\s]*-scan.ya?ml|old_docs/.*\.md'
+          FILTER_REGEX_EXCLUDE: '\.github/workflows/[^\s]*-scan-internal.ya?ml|old_docs/.*\.md'
           DOCKERFILE_HADOLINT_FILE_NAME: .hadolint.yaml
           GITLEAKS_CONFIG_FILE: .gitleaks.toml
           MARKDOWN_CONFIG_FILE: .markdownlint.yml

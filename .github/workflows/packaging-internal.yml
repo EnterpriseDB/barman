@@ -209,7 +209,7 @@ jobs:
         uses: ./foundation/actions/linux/job-generation/build-matrix
         with:
           # Workflow file and inputs
-          workflow-file: ./src/.github/workflows/packaging.yml
+          workflow-file: ./src/.github/workflows/packaging-internal.yml
           workflow-inputs-json: ${{ toJson(inputs) }}
           # YAML Configuration files
           images-config-file: "${{ github.workspace }}/packaging/images-config.yml"

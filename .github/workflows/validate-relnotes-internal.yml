@@ -143,7 +143,7 @@ jobs:
         shell: python
         working-directory: ${{ env.SOURCE_REPO_PATH }}
         env:
-          PYTHONPATH: ".github/workflows/relnotes"
+          PYTHONPATH: ".github/internal/workflows/relnotes"
 
       - name: Create or update comment about release notes validation
         uses: ./.github/repo-actions/create-or-update-comment
