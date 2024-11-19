@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# © Copyright EnterpriseDB UK Limited 2019-2023
+# © Copyright EnterpriseDB UK Limited 2019-2024
 #
 # This file is part of Barman.
 #
@@ -20,32 +20,27 @@
 set -eu
 
 DOCKER=false
-DATE=false
 # shellcheck disable=SC2046
 BASE="$(dirname $(cd $(dirname "$0"); pwd))"
 
 usage()
 {
     echo "Usage: set-version.sh  [ -r ] Release version to create in X.Y.Z format.
-               [ -d ] Specify the date in YYYY-MM-DD format. If not provided, current date will be used.
                [ -D ] Use docker image to generate the documentation (must exist to run).
                [ -h | --help  ] Displays usage."
     exit 1
 }
 
-while getopts ":r:d:D" opt; do
+while getopts ":r:D" opt; do
   case $opt in
      r)
        RELEASE=${OPTARG}
        echo "Release version to create in X.Y.Z format: $OPTARG" >&2
        ;;
-     d)
-       DATE=$OPTARG
-       echo "Specify the date in YYYY-MM-DD format. If not provided, current date will be used  $OPTARG" >&2
-       ;;
      D)
        DOCKER=true
-       echo "Use docker image to generate the documentation (must exist to run) " >&2
+       echo "Use docker image to generate the documentation (must exist to run). \
+       The image must be specified using the DIMAGE environment variable." >&2
        ;;
      *)
        echo "invalid command: no parameter included with argument -$OPTARG"
@@ -54,28 +49,9 @@ while getopts ":r:d:D" opt; do
   esac
 done
 
-get_date() {
-    if [ "$(uname -s)" = "Darwin" ]
-    then
-        date_cmd="gdate"
-    else
-        date_cmd="date"
-    fi
-    # shellcheck disable=SC3014
-    if [ "$1" == false ]
-        then
-        # use current day
-        release_date=$(LANG=C ${date_cmd} +"%B %-d, %Y")
-    else
-        release_date=$(LANG=C ${date_cmd} +"%B %-d, %Y" -d "$1")
-    fi
-    echo "$release_date"
-}
-
 
 cd "$BASE"
 release_version=$RELEASE
-release_date=$(get_date "$DATE")
 
 
 require_clean_work_tree () {
@@ -110,69 +86,38 @@ require_clean_work_tree () {
 
 require_clean_work_tree "set version"
 
-if branch=$(git symbolic-ref --short -q HEAD) && [ "$branch" = 'master' ]
-then
-    echo "Setting version ${release_version}"
+# Check if the branch name matches the pattern "prepare-release/${release_version}"
+if branch=$(git symbolic-ref --short -q HEAD) && \
+    [ "$branch" = "prepare-release/${release_version}" ]; then
+
+    # Get tip of current branch and internal branch
+    current_commit=$(git rev-parse "$branch")
+    internal_commit=$(git rev-parse "internal")
+    # Check if the tip of the current branch matches the tip of the 'internal' branch
+    if [ "$current_commit" = "$internal_commit" ]; then
+        echo "The tip of '$branch' is the same as the tip of 'internal'. Setting version ${release_version}"
+    else
+        echo >&2 "The tip of '$branch' is not the same as the tip of 'internal'."
+        exit 1
+    fi
 else
-    echo >&2 "Release is not possible because you are not on 'master' branch ($branch)"
+    echo >&2 "Release is not possible because you are not on the 'prepare-release/${release_version}' branch ($branch)"
     exit 1
 fi
 
-sed -i -e "3s/^%.*/% ${release_date}/; 1s/| Version .*/| Version ${release_version}/" \
-    doc/barman.1.d/00-header.md \
-    doc/barman.5.d/00-header.md \
-    doc/barman-wal-archive.1.md \
-    doc/barman-wal-restore.1.md \
-    doc/barman-cloud-backup.1.md \
-    doc/barman-cloud-backup-delete.1.md \
-    doc/barman-cloud-backup-keep.1.md \
-    doc/barman-cloud-backup-list.1.md \
-    doc/barman-cloud-backup-show.1.md \
-    doc/barman-cloud-check-wal-archive.1.md \
-    doc/barman-cloud-restore.1.md \
-    doc/barman-cloud-wal-archive.1.md \
-    doc/barman-cloud-wal-restore.1.md
-sed -i -e "3s/^%.*/% ${release_date} (${release_version})/" \
-    doc/manual/00-head.en.md
 sed -i -e "s/__version__ = .*/__version__ = \"${release_version}\"/" \
     barman/version.py
 
 # shellcheck disable=SC3014
-if [ "$DOCKER" == true ]
+if [ "$DOCKER" = true ]
   then
-    make -C doc create-all
+    docker run --rm --volume "$(pwd)":/data -w="/data" "$DIMAGE" bash -c "git config --global --add safe.directory /data  && tox -e docs -- man"
 else
-    make -C doc
+    tox -e docs -- man
 fi
 
-git add doc/barman.1.d/00-header.md \
-    doc/barman.5.d/00-header.md \
-    doc/barman-wal-archive.1.md \
-    doc/barman-wal-restore.1.md \
-    doc/barman-cloud-backup.1.md \
-    doc/barman-cloud-backup-delete.1.md \
-    doc/barman-cloud-backup-keep.1.md \
-    doc/barman-cloud-backup-list.1.md \
-    doc/barman-cloud-backup-show.1.md \
-    doc/barman-cloud-check-wal-archive.1.md \
-    doc/barman-cloud-restore.1.md \
-    doc/barman-cloud-wal-archive.1.md \
-    doc/barman-cloud-wal-restore.1.md \
-    doc/manual/00-head.en.md \
-    barman/version.py \
-    doc/barman.1 \
-    doc/barman.5 \
-    doc/barman-wal-archive.1 \
-    doc/barman-wal-restore.1 \
-    doc/barman-cloud-backup.1 \
-    doc/barman-cloud-backup-delete.1 \
-    doc/barman-cloud-backup-keep.1 \
-    doc/barman-cloud-backup-list.1 \
-    doc/barman-cloud-backup-show.1 \
-    doc/barman-cloud-check-wal-archive.1 \
-    doc/barman-cloud-restore.1 \
-    doc/barman-cloud-wal-archive.1 \
-    doc/barman-cloud-wal-restore.1
+git add docs/_build/man \
+    barman/version.py
 git commit -sm "Version set to ${release_version}"
 
 echo "Version set to ${release_version}"
