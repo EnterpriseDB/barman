@@ -131,6 +131,7 @@ jobs:
           import re
           import json
           import subprocess
+          import urllib.request
 
           # Get the event payload from the GitHub event
           with open(os.getenv('GITHUB_EVENT_PATH'), 'r') as f:
@@ -141,6 +142,7 @@ jobs:
           branch_name = event_payload['pull_request']['head']['ref']
           pr_description = event_payload['pull_request']['body']
           labels = event_payload['pull_request']['labels']
+          files_url = event_payload['pull_request']['url'] + "/files"
 
           # Initialize a list to collect when conventions are not followed
           errors = []
@@ -180,6 +182,31 @@ jobs:
           exit_code = 0
           comments = []
 
+          # If "port-to-master" label is missing.
+          if not any(lbl["name"] == "port-to-master" for lbl in labels):
+              comments.append(
+                  "❗`port-to-master` label is not present."
+              )
+          # If the "port-to-master" label is present, make sure no internal files were
+          # touched by this PR.
+          else:
+              # Get the list of changed files.
+              request = urllib.request.Request(files_url)
+              request.add_header('Authorization', f'token {os.environ["GITHUB_TOKEN"]}')
+
+              with urllib.request.urlopen(request) as response:
+                  changed_files = json.loads(response.read().decode())
+
+              # Check if any of them is internal.
+              for changed_file in changed_files:
+                  file_name = changed_file["filename"]
+
+                  if (
+                      file_name.lower().startswith((".github/internal", "internal")) or
+                      re.match(r"^\.github\/workflows\/.+-internal.ya?ml$", file_name, re.IGNORECASE)
+                  ):
+                      errors.append(f"`port-to-master` label is present, but `{file_name}` is an internal file")
+
           if len(errors) == 0:
               comments.append(
                   "✅ This PR follows all conventions!"
@@ -193,12 +220,6 @@ jobs:
                   "\n".join(errors)
               )
               exit_code = 1
-
-          # If "port-to-master" label is missing.
-          if not any(lbl["name"] == "port-to-master" for lbl in labels):
-              comments.append(
-                  "❗`port-to-master` label is not present."
-              )
 
           with open(os.environ["GITHUB_OUTPUT"], "a") as fd:
               # We need to "encode" line-breaks as literal "\n" values when writing to
