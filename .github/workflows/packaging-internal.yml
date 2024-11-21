@@ -540,9 +540,9 @@ jobs:
   publish-pypi:
     if: |
       inputs.maturity == 'release' &&
-      startsWith(inputs.barman-ref, 'release/') &&
+      startsWith(inputs.barman-ref, 'release-internal/') &&
       github.ref_type == 'tag' &&
-      startsWith(github.ref_name, 'release/')
+      startsWith(github.ref_name, 'release-internal/')
     runs-on: ubuntu-latest
     needs: [prepare, smoke-tests, manifest, conveyor-upload]
     steps:
