@@ -94,7 +94,7 @@ jobs:
         shell: bash
 
   publish-docs:
-    if: startsWith(inputs.barman-ref, 'release/')
+    if: startsWith(inputs.barman-ref, 'release-internal/')
     name: Publish documentation for ${{inputs.barman-ref}}
     needs: build
     runs-on: ubuntu-latest
@@ -103,7 +103,7 @@ jobs:
         id: set_version
         run: |
           # shellcheck disable=SC2086
-          echo "version=${RELEASE#release/}" >> $GITHUB_OUTPUT
+          echo "version=${RELEASE#release-internal/}" >> $GITHUB_OUTPUT
         shell: bash
         env:
           RELEASE: ${{ inputs.barman-ref }}
