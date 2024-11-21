@@ -391,19 +391,10 @@ jobs:
           download-path: packaging-config
           artifact-name: packaging-config
 
-      - name: Checkout download-artifact repository
-        uses: actions/checkout@v4
+      - name: Download builds-* artifact
+        uses: actions/download-artifact@v4
         with:
-          repository: "EnterpriseDB/download-artifact"
-          token: ${{ env.GITHUB_TOKEN }}
-          path: ./third-party-actions/github/download-artifact
-
-      # We need to use this custom action as the `builds` artifact is created by the
-      # Foundation framework using also a custom action for uploading.
-      - name: Download builds artifact
-        uses: ./third-party-actions/github/download-artifact
-        with:
-          name: builds
+          name: builds-${{ matrix.distro == 'oraclelinux' && 'el' || matrix.distro }}-${{ matrix.distro-version }}-amd64
           path: packages
 
       - name: Checkout foundation-test-runner repository branch/tag ${{ env.FOUNDATION_TESTRUNNER_VER }}
@@ -491,7 +482,7 @@ jobs:
               ${{ github.workspace }}/packages/${{ matrix.distro }}-${{ matrix.distro-version }}-${{ matrix.architecture }}/*.${{ matrix.package-type }}
 
   manifest:
-    needs: [package, prepare]
+    needs: [smoke-tests, prepare]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout foundation repository
