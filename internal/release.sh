@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# © Copyright EnterpriseDB UK Limited 2011-2023
+# © Copyright EnterpriseDB UK Limited 2011-2024
 #
 # This file is part of Barman.
 #
@@ -25,7 +25,7 @@ cd "$BASE"
 
 VERSION="$(python -c 'd={}; exec(open("barman/version.py").read(), d); print(d["__version__"])')"
 ./setup.py sdist
-if ! git tag -s -m "Release ${VERSION}" release/"${VERSION}"
+if ! git tag -s -m "Release ${VERSION}" release-internal/"${VERSION}"
 then
   echo "Cannot tag the release as the private key is missing"
 fi
