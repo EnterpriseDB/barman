@@ -527,28 +527,3 @@ jobs:
     with:
       barman-ref: ${{inputs.barman-ref}}
     secrets: inherit
-
-  publish-pypi:
-    if: |
-      inputs.maturity == 'release' &&
-      startsWith(inputs.barman-ref, 'release-internal/') &&
-      github.ref_type == 'tag' &&
-      startsWith(github.ref_name, 'release-internal/')
-    runs-on: ubuntu-latest
-    needs: [prepare, smoke-tests, manifest, conveyor-upload]
-    steps:
-      - name: Retrieve dist for Pypi
-        uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist
-
-      - name: Remove md5 file from dist
-        run: |
-          rm dist/*.tar.gz.md5
-        shell: bash
-
-      - name: Publish package
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          password: ${{ secrets.PYPI_API_TOKEN }}

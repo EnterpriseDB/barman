@@ -440,8 +440,8 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    `PostgreSQL YUM Repository` for the RPM packages request.
    Packages should be available in the `pgdg` repositories in a couple of days.
 
-9. Upload the contents of the `dist` artifact to PyPI, making it available the new
-   version in PyPI.
+9. Remove the `.md5` file from the downloaded `dist` artifact. Upload the remaining contents of the
+   `dist` artifact to PyPI, making the new version available on PyPI.
 
 ## Documentation release process
 
