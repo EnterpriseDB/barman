@@ -97,3 +97,4 @@ jobs:
           base: ${{ inputs.base_branch }}
           pr_title: 'Automated release notes for ${{ inputs.version }}'
           git_pre_action: force-push
+          pr_labels: 'port-to-master'

@@ -138,7 +138,7 @@ class RelNote:
             # 0
             f"{self.type.to_markdown()}\n" if with_header else "",
             # 1
-            f"* {self.summary}",
+            f"- {self.summary}",
             # 2
             f"\n\n{indent(self.description, '  ')}" if self.description else "",
             # 3
