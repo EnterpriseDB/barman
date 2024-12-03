@@ -23,19 +23,35 @@ DOCKER=false
 # shellcheck disable=SC2046
 BASE="$(dirname $(cd $(dirname "$0"); pwd))"
 
+RELEASE_DATE=""
+
 usage()
 {
     echo "Usage: set-version.sh  [ -r ] Release version to create in X.Y.Z format.
+               [ -d ] Date of the release in the format '%b %d, %Y'.s
                [ -D ] Use docker image to generate the documentation (must exist to run).
                [ -h | --help  ] Displays usage."
     exit 1
 }
 
-while getopts ":r:D" opt; do
+validate_date() {
+    DATE_TO_VALIDATE=$1
+    if ! date -d "$DATE_TO_VALIDATE" "+%b %d, %Y" > /dev/null 2>&1; then
+        echo "Error: Invalid date format. Valid format is '%b %d, %Y' (e.g., Nov 26, 2024)."
+        exit 1
+    fi
+}
+
+while getopts ":r:d:D" opt; do
   case $opt in
      r)
        RELEASE=${OPTARG}
        echo "Release version to create in X.Y.Z format: $OPTARG" >&2
+       ;;
+     d)
+       RELEASE_DATE=${OPTARG}
+       validate_date "$RELEASE_DATE"
+       echo "Release date set to: $RELEASE_DATE" >&2
        ;;
      D)
        DOCKER=true
@@ -52,6 +68,7 @@ done
 
 cd "$BASE"
 release_version=$RELEASE
+release_date=$RELEASE_DATE
 
 
 require_clean_work_tree () {
@@ -111,9 +128,9 @@ sed -i -e "s/__version__ = .*/__version__ = \"${release_version}\"/" \
 # shellcheck disable=SC3014
 if [ "$DOCKER" = true ]
   then
-    docker run --rm --volume "$(pwd)":/data -w="/data" "$DIMAGE" bash -c "git config --global --add safe.directory /data  && tox -e docs -- man"
+    docker run --rm --volume "$(pwd)":/data --env SPHINX_BUILD_DATE="$release_date" -w="/data" "$DIMAGE" bash -c "git config --global --add safe.directory /data  && tox -e docs -- man"
 else
-    tox -e docs -- man
+    SPHINX_BUILD_DATE="$release_date" tox -e docs -- man
 fi
 
 git add docs/_build/man \
@@ -121,3 +138,7 @@ git add docs/_build/man \
 git commit -sm "Version set to ${release_version}"
 
 echo "Version set to ${release_version}"
+
+if [ -n "$release_date" ]; then
+    echo "Release date: ${release_date}"
+fi

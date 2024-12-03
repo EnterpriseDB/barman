@@ -206,10 +206,10 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
       # script (AKA run 'docker login ghcr.io').
       # If you don't want to build the docs through Docker, but rather build it locally,
       # omit the -D flag and the DIMAGE env variable in the command.
-      DIMAGE=ghcr.io/enterprisedb/barman/barman-sphinx:latest internal/set-version.sh -r 3.12.0 -D
+      # In case of running this script before the actual release date, you can specify a
+      # custom date using the -d option so that man pages have the correct release date.
+      DIMAGE=ghcr.io/enterprisedb/barman/barman-sphinx:latest internal/set-version.sh -r 3.12.0 -D -d "Nov 30, 2024"
       ```
-
-      TODO: make it possible to configure the release date when running set-version.sh.
 
    3. Update the following files, if necessary:
 
