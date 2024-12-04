@@ -1,0 +1,14 @@
+name: Post release notes update actions
+
+on:
+  workflow_dispatch:
+
+jobs:
+  noop-job:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: No-op step
+        run: echo "This is a placeholder workflow. It does nothing."
