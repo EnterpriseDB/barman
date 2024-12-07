@@ -27,7 +27,7 @@ from tempfile import NamedTemporaryFile
 from textwrap import indent
 from typing import Any, Callable, Dict, Iterator, List, Optional
 
-from yaml import safe_load
+import yaml
 
 from .exceptions import RelNoteInvalidType, RelNoteNoTicket
 
@@ -64,9 +64,10 @@ class RelNote:
 
     :ivar summary: brief summary of the release note.
     :ivar description: broader description of the release note.
-    :ivar type: type of the release note -- an instance of :class:`RelNoteType`
-    :ivar tickets: a list of Support and/or Jira tickets that are related with
-        this release note.
+    :ivar type: type of the release note -- an instance of :class:`RelNoteType`.
+    :ivar jira_tickets: a list of Jira tickets that are related with this release note.
+    :ivar support_tickets: a list of Support tickets that are related with this release
+        note.
     """
 
     def __init__(
@@ -106,6 +107,8 @@ class RelNote:
         """
         self.summary = summary.strip()
         self.description = description.strip()
+        self.jira_tickets = jira_tickets
+        self.support_tickets = support_tickets
         try:
             self.type = RelNoteType.__members__[type.strip().upper()]
         except KeyError:
@@ -114,13 +117,19 @@ class RelNote:
                 " `notable_change`, `minor_change`, "
                 "`bugfix` or `breaking_change`."
             )
-        self.tickets: List[str] = jira_tickets + support_tickets
         if len(self.tickets) == 0:
             raise RelNoteNoTicket(
                 "Concatenation of Jira tickets and Support "
                 "tickets resulted into an empty list. At "
                 "least one ticket is required."
             )
+
+    @property
+    def tickets(self) -> List[str]:
+        """
+        A list of Support and/or Jira tickets that are related with this release note.
+        """
+        return self.jira_tickets + self.support_tickets
 
     def to_markdown(self, with_header: bool = False) -> str:
         """Generate markdown string corresponding to *self*.
@@ -145,6 +154,19 @@ class RelNote:
             f"\n\n  References: {', '.join(self.tickets)}.\n",
         )
 
+    def to_dict(self) -> Dict:
+        """Generate a :class:`dict` from the class attributes.
+
+        :returns: a dictionary representing the spec of this instance. Can be used
+            to recreate the instance, for example.
+        """
+        data = dict()
+        for k, v in self.__dict__.items():
+            if k == "type":
+                v = v.name.lower()
+            data[k] = v
+        return data
+
 
 class RelNotesHandler:
     """Handle release notes for a new version of a software.
@@ -155,6 +177,7 @@ class RelNotesHandler:
     In order to use this class:
 
         * Create an object of this class;
+        * Call its :meth:`merge_release_notes`.
         * Call its :meth:`update_release_notes`.
 
     :ivar directory: path to a directory containing YAML files with relnote
@@ -168,29 +191,36 @@ class RelNotesHandler:
     def __init__(
         self,
         directory: str,
-        file: str,
-        version: str,
-        date: date,
         error: Callable[[str], None],
+        file: str = None,
+        version: str = None,
+        date: date = None,
     ) -> None:
         """Create a new instance of :class:`RelNotesHandler`.
 
         :param directory: path to a directory containing YAML files with
             release notes specs.
-        :param file: path to release notes markdown file that is going be
-            managed. Its encoding should be ``UTF-8``.
-        :param version: the version that is being released.
-        :param date: the release date.
         :param error: an error callback to be used when exceptions are faced
             on internal methods execution. It receives a single argument which
             is the error message, and should return ``None``. See
             :meth:`_get_relnotes_specs` and :meth:`_gather_relnotes`.
+        :param file: path to release notes markdown file that is going be
+            managed. Its encoding should be ``UTF-8``.
+        :param version: the version that is being released.
+        :param date: the release date.
         """
         self.directory = directory
         self.file = file
         self.version = version
         self.date = date
         self._error = error
+
+    @property
+    def release_file_path(self) -> str:
+        """
+        Get path to the release YAML file, which contains all info about the release.
+        """
+        return os.path.join(self.directory, f"release-{self.version}.yml")
 
     def _get_relnotes_specs(self) -> Iterator[Dict[str, Any]]:
         """Read all YAML files that are found and return the relnotes.
@@ -207,13 +237,30 @@ class RelNotesHandler:
         :yields: relnote specs found in each file.
         """
         directory = self.directory
-
         try:
             for file in os.listdir(directory):
                 if not file.lower().endswith((".yml", ".yaml")):
                     continue
-                for spec in safe_load(open(os.path.join(directory, file))):
-                    yield spec
+                file_path = os.path.join(directory, file)
+                with open(file_path, "r") as yml:
+                    # This loop is able to deal with 2 different YAML specs:
+                    # * The usual YAML files that represent one or more
+                    #   release notes. These we can parse directly.
+                    # * The new YAML file that represents a new software
+                    #   release, including all of the release notes. This spec
+                    #   contains the version, the date, and all release notes.
+                    #   When parsing this spec, we need to remove the first
+                    #   3 lines, so we are able to parse the relnotes specs,
+                    #   for example, take this out:
+                    #
+                    #   version: 3.12.1
+                    #   date: 2024-12-09
+                    #   relnotes:
+                    if file.startswith("release"):
+                        lines = yml.readlines()[3:]
+                        yml = "".join(lines)
+                    for spec in yaml.safe_load(yml):
+                        yield spec
         except FileNotFoundError:
             self._error(f"Source directory does not exist: `{directory}`.")
         except NotADirectoryError:
@@ -306,3 +353,78 @@ class RelNotesHandler:
         tf.flush()
         copyfile(temp_file.name, file)
         tf.close()
+
+    def merge_release_notes(self):
+        """
+        Merge all YAML files of release notes into a single release spec YAML file.
+
+        Each source YAML file follows this template:
+
+        ```yaml
+        - summary: Some short description to be used as the first line
+          description: |
+            A longer description which will explain in details what the change is and
+            why it has been introduced
+          # Possible types: notable_change, minor_change, bugfix or breaking_change
+          type: notable_change
+          # At least one between jira_tickets or support_tickets must be defined. You
+          # can define both if you want
+          # You must have at least one list item in each *_tickets section that is
+          # defined
+          jira_tickets:
+            - BAR-123
+            - BAR-456
+            - BAR-789
+          support_tickets:
+            - RT12345
+            - RT67890
+        ```
+
+        They are merged into a YAML file that has the following spec:
+
+        ```yaml
+        version: x.y.z
+        date: yyyy-mm-dd
+        relnotes:
+          - LIST_OF_RELNOTES_SPECS
+        ```
+
+        .. note::
+            Exceptions faced when processing might cause this method to quit
+            the script execution with a error message.
+        """
+        release_file = self.release_file_path
+
+        # This function ensures that multi-line strings are serialized with the '|'
+        # style in YAML, which keeps their formatting (including newlines) intact when
+        # loaded back. It does so by checking if the string contains multiple lines, and
+        # if so, it uses the block style for string representation. Single-line strings
+        # are represented normally. Additionally, the function disables aliases to
+        # prevent YAML's default behavior of reusing string values.
+        def str_representer(dumper, data):
+            dumper.ignore_aliases = lambda _: True
+            if len(data.splitlines()) > 1:  # check for multiline string
+                return dumper.represent_scalar("tag:yaml.org,2002:str", data, style="|")
+            return dumper.represent_scalar("tag:yaml.org,2002:str", data)
+
+        yaml.add_representer(str, str_representer)
+
+        data = dict()
+        data["version"] = self.version
+        data["date"] = self.date
+        data["relnotes"] = []
+        for relnotes in self._gather_relnotes().values():
+            for relnote in relnotes:
+                rl = relnote.to_dict()
+                data["relnotes"].append(rl)
+        if not data["relnotes"]:
+            self._error("Relnotes list is empty. Merge failed!")
+        with open(release_file, "w", encoding="utf-8") as file:
+            yaml.dump(
+                data,
+                file,
+                allow_unicode=True,
+                encoding="utf-8",
+                sort_keys=False,
+            )
+        print("YAML file created successfully!")

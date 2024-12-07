@@ -1,10 +1,10 @@
-name: Build release notes for a new version
+name: Merge release notes for a new version
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version that is being released.
+        description: Version that will be released.
         required: true
         type: string
 
@@ -25,8 +25,6 @@ env:
   SOURCE_REPO_PATH: source_repo
   RELNOTES_DIRECTORY_NAME: ${{ vars.RELNOTES_DIRECTORY }}
   RELNOTES_DIRECTORY_PATH: source_repo/${{ vars.RELNOTES_DIRECTORY }}
-  RELNOTES_FILE_NAME: ${{ vars.RELNOTES_FILE }}
-  RELNOTES_FILE_PATH: source_repo/${{ vars.RELNOTES_FILE }}
   RELNOTES_BRANCH: release_notes/${{ inputs.version }}
   RELNOTES_GIT_USER_NAME: ${{ vars.RELNOTES_GIT_USER_NAME }}
   RELNOTES_GIT_USER_EMAIL: ${{ vars.RELNOTES_GIT_USER_EMAIL }}
@@ -65,23 +63,21 @@ jobs:
 
       - name: Update release notes
         run: |
-          python ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/relnotes/update_relnotes.py \
+          python ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/relnotes/merge_relnotes.py \
             -s "${{ env.RELNOTES_DIRECTORY_PATH }}" \
-            -o "${{ env.RELNOTES_FILE_PATH }}" \
             -v "${{ inputs.version }}" \
             -d "${{ inputs.date }}"
 
       - name: Clean up release notes YAML files
         run: |
-          find "${{ env.RELNOTES_DIRECTORY_PATH }}" -type f \( -iname "*.yaml" -o -iname "*.yml" \) -print -delete
+          find "${{ env.RELNOTES_DIRECTORY_PATH }}" -type f \( -iname "*.yml" -o -iname "*.yaml" \) ! -iname "release*" -print -delete
 
       - name: Add changes, commit and push new branch
         run: |
           cd ${{ env.SOURCE_REPO_PATH }}
           git config user.name "${{ env.RELNOTES_GIT_USER_NAME }}"
           git config user.email "${{ env.RELNOTES_GIT_USER_EMAIL }}"
-          git add "${{ env.RELNOTES_DIRECTORY_NAME }}"
-          git add "${{ env.RELNOTES_FILE_NAME }}"
+          git add "${{ env.RELNOTES_DIRECTORY_NAME }}/*"
           git commit -m "Automated release notes for ${{ inputs.version }}"
 
       # This step will create a PR if one does not exist yet, otherwise update
@@ -89,7 +85,7 @@ jobs:
       - name: Create a PR with the release notes
         uses: ./.github/repo-actions/create-pull-request
         with:
-          # Use a token with permission to create/update PR in Barman
+          # Use a token with permission to create/update PR in barman-internal
           token: ${{ secrets.GH_SLONIK }}
           path: ${{ env.SOURCE_REPO_PATH }}
           head: ${{ env.RELNOTES_BRANCH }}
