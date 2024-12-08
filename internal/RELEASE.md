@@ -157,7 +157,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    is not missing YAML files, i.e. that all changes introduced by the release have a
    corresponding release note. If any is missing, create it (using [this template](https://github.com/EnterpriseDB/barman-internal/blob/internal/release_notes/relnote.yml.template)).
 
-2. Run the [release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/generate-relnotes-internal.yml).
+2. Run the [merge release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/merge-relnotes-internal.yml).
    Fill in the following parameters:
 
    * `Version that is being released`: the Barman version, e.g. `3.12.0`.
@@ -169,20 +169,20 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    created by the release notes workflow. If they are ok about the release notes, merge
    it into the `internal` branch.
 
-4. Once a new PR is created by the [Auto port PR to master](https://github.com/EnterpriseDB/barman-internal/actions/workflows/auto-port-internal.yml)
-   workflow, review and merge it into `master`.
+4. Once the previous PR is merged, it will trigger the [post-release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/post-relnotes-internal.yml)
+   that will create a PR in `barman-internal` to update the `RELNOTES.md` file and a PR
+   in [barman-packaging](https://github.com/EnterpriseDB/barman-packaging) repo to
+   update the DEB and RPM changelogs.
+
+5. Ask for approval by the key people (Martín Marqués, Israel Barth, Giulio Calacoci)
+   for the PRs created by the release notes workflow. One PR is created in the
+   `barman-packaging` repository to update the `RPM` and `DEB` changelogs, while another
+   is created in the `barman-internal` repository to modify the `RELNOTES.md` file. Once
+   they approve the release notes, merge the changes in both repositories.
 
 ## Pre-release work - artifacts
 
-1. Create a PR to update the DEB and RPM changelogs in the [barman-packaging](https://github.com/EnterpriseDB/barman-packaging)
-   repo. You should use the `RELNOTES.md` from the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
-   repo as the source of the information, and use [this barman-packaging PR](https://github.com/EnterpriseDB/barman-packaging/pull/104/files)
-   as a template of how to apply the changes. Review the PR and merge it.
-
-   TODO: write an automation for this step. This step used to be done by the
-   `barman-deliver` repo.
-
-2. Prepare the changes for the release:
+1. Prepare the changes for the release:
 
    1. Create a branch:
 
@@ -221,13 +221,13 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
    5. Create a PR from `prepare-release/3.12.0` to `internal`.
 
-3. Review the PR created in the previous step, add the `port-to-master` label, and
+2. Review the PR created in the previous step, add the `port-to-master` label, and
    merge it into the `internal` branch, if it looks fine.
 
-4. Once a new PR is created by the [Auto port PR to master](https://github.com/EnterpriseDB/barman-internal/actions/workflows/auto-port-internal.yml)
+3. Once a new PR is created by the [Auto port PR to master](https://github.com/EnterpriseDB/barman-internal/actions/workflows/auto-port-internal.yml)
    workflow, review and merge it into `master`.
 
-5. Tag the `master` branch of the [barman-packaging](https://github.com/EnterpriseDB/barman-packaging)
+4. Tag the `master` branch of the [barman-packaging](https://github.com/EnterpriseDB/barman-packaging)
    repo:
 
    ```bash
@@ -243,7 +243,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git push origin release/3.12.0-1
    ```
 
-6. Tag the `internal` branch of the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
+5. Tag the `internal` branch of the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
    repo:
 
    ```bash
@@ -257,7 +257,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git push origin release-internal/3.12.0
    ```
 
-7. Tag the `master` branch of the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
+6. Tag the `master` branch of the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
    repo:
 
    ```bash
@@ -274,11 +274,11 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    This is only used to have tracking. The actual packaging will use the `internal`
    branch.
 
-8. Update the `git Tag` in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
+7. Update the `git Tag` in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
    so it uses the final tag on the `internal` branch of `barman-internal` instead of
    the release candidate tag -- in the example, update with `release-internal/3.12.0`.
 
-9. Run the [Foundation packaging workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml).
+8. Run the [Foundation packaging workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml).
    Fill the following parameters:
 
    * `Use workflow from`: with the [barman-internal internal](https://github.com/EnterpriseDB/barman-internal)
@@ -301,7 +301,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    * Build and upload several artifacts to GitHub, including the PDF documentation and
      the Barman dist files.
 
-10. Monitor the [Foundation packaging workflow run](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml).
+9. Monitor the [Foundation packaging workflow run](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml).
     Once all jobs in the run, including `Publish packages`, have green flags, check if
     the packages reached the `staging_community360`, `staging_standard`, and
     `staging_enterprise` Cloudsmith repos. You can do that using either of the following
@@ -336,11 +336,11 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
       TODO: study writing an automation for this step.
 
-11. After a successful run, in the [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
+10. After a successful run, in the [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
     update the schedule to associate it with the run ID of the workflow run of the
     previous step.
 
-12. Ask for approval of the run by the release leader (Tom Kincaid).
+11. Ask for approval of the run by the release leader (Tom Kincaid).
 
 ## Cloudsmith/PyPI/GitHub release process
 

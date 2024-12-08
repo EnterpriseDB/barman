@@ -19,13 +19,14 @@
 
 """Define base classes for dealing with release notes."""
 
+import itertools
 import os
-from datetime import date
+from datetime import date, datetime, timezone
 from enum import Enum
 from shutil import copyfile
 from tempfile import NamedTemporaryFile
 from textwrap import indent
-from typing import Any, Callable, Dict, Iterator, List, Optional
+from typing import IO, Any, Callable, Dict, Iterator, List, Optional
 
 import yaml
 
@@ -167,6 +168,42 @@ class RelNote:
             data[k] = v
         return data
 
+    def to_deb(self) -> str:
+        """Generate string corresponding to *self*.
+
+        Creates an item for the deb changelog.
+
+        :returns: string representation of *self*
+        """
+        return "{0}{1}{2}\n".format(
+            # 0
+            indent(f"* {self.summary}\n\n", "  "),
+            # 1
+            indent(f"{self.description}\n\n", "    ") if self.description else "",
+            # 2
+            indent(f"References: {', '.join(self.tickets)}.\n", "    "),
+        )
+
+    def to_rpm(self) -> str:
+        """Generate string corresponding to *self*.
+
+        Creates an item for the changelog of rpm spec templates.
+
+        :returns: string representation of *self*
+        """
+        description = "\n".join(
+            [line for line in self.description.splitlines() if line.strip()]
+        )
+
+        return "{0}{1}{2}\n".format(
+            # 0
+            f"- {self.summary}\n",
+            # 1
+            indent(f"{description}\n", "  ") if description else "",
+            # 2
+            indent(f"References: {', '.join(self.tickets)}.", "  "),
+        )
+
 
 class RelNotesHandler:
     """Handle release notes for a new version of a software.
@@ -203,7 +240,7 @@ class RelNotesHandler:
         :param error: an error callback to be used when exceptions are faced
             on internal methods execution. It receives a single argument which
             is the error message, and should return ``None``. See
-            :meth:`_get_relnotes_specs` and :meth:`_gather_relnotes`.
+            :meth:`_get_relnotes_specs` and :meth:`gather_relnotes`.
         :param file: path to release notes markdown file that is going be
             managed. Its encoding should be ``UTF-8``.
         :param version: the version that is being released.
@@ -273,7 +310,7 @@ class RelNotesHandler:
                 f"source directory: {str(exc)}."
             )
 
-    def _gather_relnotes(self) -> Dict[RelNoteType, List[RelNote]]:
+    def gather_relnotes(self) -> Dict[RelNoteType, List[RelNote]]:
         """Gather all release notes found in YAML files.
 
         .. note::
@@ -300,7 +337,7 @@ class RelNotesHandler:
         return relnote_mapping
 
     def update_release_notes(self) -> None:
-        """Update the release notes file based on found YAML files.
+        """Update the release notes file based on a single YAML file.
 
         .. note::
             Exceptions faced when processing might cause this method to quit
@@ -309,7 +346,6 @@ class RelNotesHandler:
         file = self.file
         version = self.version
         date = self.date
-
         temp_file = NamedTemporaryFile("w", encoding="UTF-8")
         tf = temp_file.file
 
@@ -331,7 +367,7 @@ class RelNotesHandler:
 
             # Write relnotes of the new version classified by type, with a
             # header at the beginning of each type
-            for relnotes in self._gather_relnotes().values():
+            for relnotes in self.gather_relnotes().values():
                 for i, relnote in enumerate(relnotes):
                     tf.writelines([relnote.to_markdown(i == 0)])
 
@@ -353,6 +389,7 @@ class RelNotesHandler:
         tf.flush()
         copyfile(temp_file.name, file)
         tf.close()
+        print(f"{file} file updated successfully!")
 
     def merge_release_notes(self):
         """
@@ -413,7 +450,7 @@ class RelNotesHandler:
         data["version"] = self.version
         data["date"] = self.date
         data["relnotes"] = []
-        for relnotes in self._gather_relnotes().values():
+        for relnotes in self.gather_relnotes().values():
             for relnote in relnotes:
                 rl = relnote.to_dict()
                 data["relnotes"].append(rl)
@@ -426,5 +463,181 @@ class RelNotesHandler:
                 allow_unicode=True,
                 encoding="utf-8",
                 sort_keys=False,
+                indent=4,
             )
         print("YAML file created successfully!")
+
+
+class ChangelogHandler:
+    """Handle package changelogs for a new version of a software.
+
+    Reading and parsing release notes specs in YAML format,
+    and use that to update the changelogs file maintained by the project.
+
+    In order to use this class:
+
+        * Create an object of this class;
+        * Call its :meth:`update_changelogs`.
+
+    :ivar directory: path to a directory containing YAML files with relnote
+        specs.
+    :ivar output_files: Output files where release notes information will be written to.
+    :ivar version: the version that is being released.
+    :ivar date: the release date.
+    :ivar user: the user signing the changes and release.
+    :ivar date: the email signing the changes and release.
+    :param error: an error callback to be used when exceptions are faced
+        on internal methods execution. It receives a single argument which
+        is the error message, and should return ``None``. See
+        :meth:`_get_relnotes_specs` and :meth:`gather_relnotes`.
+    """
+
+    def __init__(
+        self,
+        directory: str,
+        output_files: str,
+        version: str,
+        date: date,
+        user: str,
+        email: str,
+        error: Callable[[str], None],
+        *args,
+        **kwargs,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        self.directory = directory
+        self.version = version
+        self.date = date
+        self.output_files = output_files
+        self.user = user
+        self.email = email
+        self._error = error
+        self._release_notes = None
+
+    @property
+    def release_notes(self) -> List[RelNote]:
+        """
+        Release notes property that creates a list with all release notes values.
+        """
+        if self._release_notes is None:
+
+            self._release_notes = (
+                RelNotesHandler(
+                    directory=self.directory,
+                    version=self.version,
+                    date=self.date,
+                    error=self._error,
+                )
+                .gather_relnotes()
+                .values()
+            )
+
+        return list(itertools.chain(*self._release_notes))
+
+    def _write_deb_changelog(self, file: str, temp_file: IO[str]) -> None:
+        """
+        Update the debian changelog notes based on a single YAML release note file.
+
+        :param file: file path to be read and used as the input for modification.
+        :param temp_file: file path of a temporary file that will be written into.
+        """
+        # Define header, datetime and footer for deb changelog structure.
+        header = f"barman ({self.version}-1) unstable; urgency=low\n\n"
+
+        # Because we do not know the time of the release (this is a pre-release step),
+        # We use the time.now() and combine with the date of the release.
+        # This will make the time in the changelog random between versions.
+        time_obj = datetime.now().time()
+        _datetime = datetime.combine(self.date, time_obj).replace(tzinfo=timezone.utc)
+
+        _date = _datetime.strftime("%a, %d %b %Y %H:%M:%S")
+        footer = indent(f"-- {self.user} <{self.email}> {_date} +0000\n\n", " ")
+
+        # Start writing the header into the temp file - `deb` changelogs for new release
+        # versions start right at the beginnig of the file.
+        temp_file.writelines([header])
+
+        for relnote in self.release_notes:
+            # Write each relnote into temp_file respecting the `deb` changelog
+            # structure.
+            temp_file.writelines([relnote.to_deb()])
+
+        # Write the footer at the end of this release version block.
+        temp_file.writelines([footer])
+
+        # Open existing changelog file and write its content after the new version.
+        with open(file, "r", encoding="UTF-8") as f:
+            # Write all the remaining lines that already existed
+            for line in f:
+                temp_file.writelines([line])
+
+    def _write_rpm_changelog(self, file: str, temp_file: IO[str]) -> None:
+        """
+        Update the rpm changelog notes based on a single YAML release note file.
+
+        :param file: file path to be read and used as the input for modification.
+        :param temp_file: file path of a temporary file that will be written into.
+        """
+
+        # Define header, date and footer for `rpm` specs structure.
+        _date = self.date.strftime("%a %b %d %Y")
+        header = f"* {_date} - {self.user} <{self.email}> {self.version}-1\n"
+        footer = "\n"
+
+        # Start by opening the existing spec file and write all the content up until
+        # the next line that starts with `%changelog`.
+        # End iteration on the existing file and save the backup_line where it stopped.
+        with open(file, "r", encoding="UTF-8") as f:
+            backup_line = None
+
+            for line in f:
+                temp_file.writelines([line])
+
+                if line.startswith(r"%changelog"):
+                    backup_line = next(f)
+                    break
+
+            # Write the header just after the line that starts with `%changelog`.
+            temp_file.writelines([header])
+            for relnote in self.release_notes:
+                # Write each relnote into temp_file respecting the `rpm` changelog
+                # structure.
+                temp_file.writelines([relnote.to_rpm()])
+
+            # Write the footer at the end of this release version block.
+            temp_file.writelines([footer])
+
+            if backup_line:
+                # Write the first version line that had been found before.
+                temp_file.writelines(
+                    [
+                        backup_line,
+                    ]
+                )
+                # Write all the remaining lines that already existed
+                for line in f:
+                    temp_file.writelines([line])
+
+    def update_changelogs(self):
+        """
+        Update the debian and rpm changelogs.
+        """
+        output_files = self.output_files
+        for file in output_files:
+            temp_file = NamedTemporaryFile("w", encoding="UTF-8")
+            tf = temp_file.file
+
+            if "deb" in file.split(os.path.sep):
+                self._write_deb_changelog(file, tf)
+            elif "rpm" in file.split(os.path.sep):
+                self._write_rpm_changelog(file, tf)
+            else:
+                raise ValueError("'deb' nor 'rpm' found in file path.")
+
+            # Copy the new file content from temporary file to the actual changelog
+            # file. ``flush`` takes care of making the content available for copying,
+            # and ``close`` to get rid of the temporary file.
+            tf.flush()
+            copyfile(temp_file.name, file)
+            tf.close()
+            print(f"{file} file updated successfully!")

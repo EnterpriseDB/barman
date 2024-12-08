@@ -92,7 +92,11 @@ def main() -> None:
     """
     args = parse_args()
     handler = RelNotesHandler(
-        args.source_directory, args.output_file, args.version, args.date, fatal
+        directory=args.source_directory,
+        file=args.output_file,
+        version=args.version,
+        date=args.date,
+        error=fatal,
     )
     handler.update_release_notes()
 

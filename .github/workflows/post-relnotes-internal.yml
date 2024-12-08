@@ -1,14 +1,231 @@
+---
+# Copyright (C) 2024 EnterpriseDB
+
 name: Post release notes update actions
 
 on:
   workflow_dispatch:
+    inputs:
+      barman-ref:
+        description: >
+          Base branch from internal repository. Will be used to create a new branch
+          from, and as head for the PR that will be created after applying changes.
+        required: true
+        type: string
+        default: internal
+
+      packaging-ref:
+        description: >
+          Base branch from packaging repository. Will be used to create a new branch
+          from, and as head for the PR that will be created after applying changes.
+        required: true
+        type: string
+        default: master
+
+      user-to-sign:
+        description: Git user name to add to the changelog.
+        required: true
+        type: string
+        default: Barman Team
+
+      email-to-sign:
+        description: Git user email to add to the changelog.
+        required: true
+        type: string
+        default: barman-team@enterprisedb.com
+
+  pull_request:
+    branches:
+      - internal
+    types: ["closed"]
+
+env:
+  SOURCE_REPO_PATH: source_repo
+  BASE_BRANCH: ${{ inputs.barman-ref || 'internal' }}
+
+  PKG_REPO_PATH: packaging
+  PACKAGING_REF: ${{ inputs.packaging-ref || 'master' }}
+
+  RELNOTES_FILE_PATH: source_repo/${{ vars.RELNOTES_FILE }}
+  RELNOTES_GIT_USER_NAME: ${{ vars.RELNOTES_GIT_USER_NAME }}
+  RELNOTES_GIT_USER_EMAIL: ${{ vars.RELNOTES_GIT_USER_EMAIL }}
+  RELNOTES_DIRECTORY: ${{ vars.RELNOTES_DIRECTORY }}
+  RELNOTES_BRANCH_PREFIX: release_notes
+
+  CHANGELOGS_BRANCH_PREFIX: update_changelogs
+
+  USER_TO_SIGN: ${{ inputs.user-to-sign || 'Barman Team' }}
+  EMAIL_TO_SIGN: ${{ inputs.email-to-sign || 'barman-team@enterprisedb.com' }}
 
 jobs:
-  noop-job:
+  get-release-version-and-date:
+    name: Extract release version and date.
     runs-on: ubuntu-latest
+    if: |
+      github.event.pull_request.merged == true &&
+      startsWith(github.event.pull_request.title, 'Automated release notes for ') ||
+      github.event_name == 'workflow_dispatch'
+    outputs:
+      version: ${{ steps.extract-version-date.outputs.version }}
+      date: ${{ steps.extract-version-date.outputs.date }}
     steps:
-      - name: Checkout code
+      - name: Checkout repo barman-internal
         uses: actions/checkout@v4
+        with:
+          path: ${{ env.SOURCE_REPO_PATH }}
+          ref: ${{ env.BASE_BRANCH }}
 
-      - name: No-op step
-        run: echo "This is a placeholder workflow. It does nothing."
+      - name: Extract version and date from release-{version}
+        id: extract-version-date
+        run: |
+          print("::echo::on")
+          print("::group::extract version and date")
+          import os
+          import yaml
+
+          source_path = os.environ.get("SOURCE_REPO_PATH", None)
+          internal_dir = os.environ.get("RELNOTES_DIRECTORY", None)
+          if source_path is None or internal_dir is None:
+              raise ValueError(f"Values cannot be None. source_path is {source_path} "
+                                "and internal_dir is {internal_dir}")
+          directory = os.path.join(source_path, internal_dir)
+          release_files_count = 0
+          for f_name in os.listdir(directory):
+              if f_name.startswith("release-"):
+                  release_files_count += 1
+                  file_path = os.path.join(directory, f_name)
+                  with open(file_path, "r") as file:
+                      data = yaml.safe_load(file)
+          if release_files_count > 1:
+              raise Exception(f"{release_files_count} release files found. There should "
+                                "be just one file in the {directory} directory.")
+          version = data.get("version")
+          date = data.get("date")
+          if version is None or date is None:
+              raise ValueError(f"Values cannot be None. version is {version} "
+                                "and date is {date}")
+          with open(os.environ.get("GITHUB_OUTPUT", None), 'a') as fh:
+              print(f'version={version}', file=fh)
+              print(f'date={date}', file=fh)
+          print("::endgroup::")
+        shell: python
+
+  update_resources:
+    runs-on: ubuntu-latest
+    needs: [get-release-version-and-date]
+    env:
+      RELEASE_VERSION: ${{ needs.get-release-version-and-date.outputs.version }}
+      RELEASE_DATE: ${{ needs.get-release-version-and-date.outputs.date }}
+    steps:
+      - name: Checkout barman-internal git repo
+        uses: actions/checkout@v4
+        with:
+          path: ${{ env.SOURCE_REPO_PATH }}
+          ref: ${{ env.BASE_BRANCH }}
+
+      - name: Checkout repo-actions git repo
+        uses: actions/checkout@v4
+        with:
+          repository: EnterpriseDB/repo-actions
+          path: .github/repo-actions
+          ref: v1
+          token: ${{ secrets.GH_SLONIK }}
+
+      - name: Checkout barman-packaging git repo
+        id: checkout_packaging_repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          repository: EnterpriseDB/barman-packaging
+          ref: ${{ env.PACKAGING_REF }}
+          path: ${{ env.PKG_REPO_PATH }}
+          token: ${{ secrets.GH_SLONIK }}
+
+      - name: Start a new branch from barman-internal
+        working-directory: ${{ env.SOURCE_REPO_PATH }}
+        run: |
+          git switch -c ${{ env.RELNOTES_BRANCH_PREFIX }}/${{ env.RELEASE_VERSION }}
+
+      - name: Start a new branch from barman-packaging
+        working-directory: ${{ env.PKG_REPO_PATH }}
+        run: |
+          git switch -c ${{ env.CHANGELOGS_BRANCH_PREFIX }}/${{ env.RELEASE_VERSION }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install -r ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/relnotes/requirements.txt
+
+      - name: Update release notes
+        run: |
+          python ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/relnotes/update_relnotes.py \
+            -s "${{ env.SOURCE_REPO_PATH }}"/"${{ env.RELNOTES_DIRECTORY }}" \
+            -o "${{ env.RELNOTES_FILE_PATH }}" \
+            -v "${{ env.RELEASE_VERSION }}" \
+            -d "${{ env.RELEASE_DATE }}"
+
+      - name: Update specs and changelogs
+        run: |
+          python ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/relnotes/update_changelogs.py \
+            -s "${{ env.SOURCE_REPO_PATH }}"/"${{ env.RELNOTES_DIRECTORY }}" \
+            -o "${{ env.PKG_REPO_PATH }}/rpm/barman.foundationspectemplate,${{ env.PKG_REPO_PATH }}/deb/debian/changelog" \
+            -v "${{ env.RELEASE_VERSION }}" \
+            -d "${{ env.RELEASE_DATE }}" \
+            -u "${{ env.USER_TO_SIGN }}" \
+            -e "${{ env.EMAIL_TO_SIGN }}"
+
+      - name: Clean up release notes YAML files
+        run: |
+          find "${{ env.SOURCE_REPO_PATH }}"/"${{ env.RELNOTES_DIRECTORY }}" -type f \( -iname "*.yaml" -o -iname "*.yml" \) -print -delete
+
+      - name: Add changes, commit and push new branch to barman-internal
+        working-directory: ${{ env.SOURCE_REPO_PATH }}
+        run: |
+          git config user.name "${{ env.RELNOTES_GIT_USER_NAME }}"
+          git config user.email "${{ env.RELNOTES_GIT_USER_EMAIL }}"
+          git add "${{ env.RELNOTES_DIRECTORY }}"
+          git add "${{ vars.RELNOTES_FILE }}"
+          git commit -m "Automated release notes for ${{ env.RELEASE_VERSION }}"
+
+      - name: Add changes, commit and push new branch to barman-packaging
+        working-directory: ${{ env.PKG_REPO_PATH }}
+        run: |
+          git config user.name "${{ env.RELNOTES_GIT_USER_NAME }}"
+          git config user.email "${{ env.RELNOTES_GIT_USER_EMAIL }}"
+          git add rpm/barman.foundationspectemplate
+          git add deb/debian/changelog
+          git commit -m "Automated changelogs update for ${{ env.RELEASE_VERSION }}"
+
+      # This step will create a PR if one does not exist yet, otherwise update
+      # an existing PR with a force push.
+      - name: Create a PR with the release notes in barman-internal
+        uses: ./.github/repo-actions/create-pull-request
+        with:
+          # Use a token with permission to create/update PR in barman-internal
+          token: ${{ secrets.GH_SLONIK }}
+          path: ${{ env.SOURCE_REPO_PATH }}
+          head: ${{ env.RELNOTES_BRANCH_PREFIX }}/${{ env.RELEASE_VERSION }}
+          repo: ${{ github.repository }}
+          base: ${{ env.BASE_BRANCH }}
+          pr_title: 'Automated update of release notes for ${{ env.RELEASE_VERSION }}'
+          git_pre_action: force-push
+          pr_labels: 'port-to-master'
+
+      # This step will create a PR if one does not exist yet, otherwise update
+      # an existing PR with a force push.
+      - name: Create a PR with the release notes in barman-packaging
+        uses: ./.github/repo-actions/create-pull-request
+        with:
+          # Use a token with permission to create/update PR in barman-internal
+          token: ${{ secrets.GH_SLONIK }}
+          path: ${{ env.PKG_REPO_PATH }}
+          head: ${{ env.CHANGELOGS_BRANCH_PREFIX }}/${{ env.RELEASE_VERSION }}
+          repo: EnterpriseDB/barman-packaging
+          base: ${{ env.PACKAGING_REF }}
+          pr_title: 'Automated update of changelogs for ${{ env.RELEASE_VERSION }}'
+          git_pre_action: force-push
+          pr_labels: 'automated pr'
