@@ -41,7 +41,7 @@ runs:
         path: barman-docs/static/release/${{ inputs.barman-version }}
     - name: Update latest version
       run: |
-        sed -i -e "s/version: .*/version: ${{ inputs.barman-version }}/g" barman-docs/content/release/latest.md
+        sed -i -e "s/version: .*/version: ${{ inputs.barman-version }}\/user_guide/g" barman-docs/content/release/latest.md
       shell: bash
     - name: Commit/Show changes
       run: |
