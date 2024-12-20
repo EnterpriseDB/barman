@@ -20,7 +20,7 @@ on:
 jobs:
   build:
     name: Build documentation for ${{inputs.barman-ref}}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     outputs:
       documentation: ${{ steps.set-artifacts.outputs.html }}
     steps:
@@ -97,7 +97,7 @@ jobs:
     if: startsWith(inputs.barman-ref, 'release-internal/')
     name: Publish documentation for ${{inputs.barman-ref}}
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Define version
         id: set_version
