@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# © Copyright EnterpriseDB UK Limited 2019-2024
+# © Copyright EnterpriseDB UK Limited 2019-2025
 #
 # This file is part of Barman.
 #

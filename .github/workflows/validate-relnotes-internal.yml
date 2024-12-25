@@ -1,3 +1,5 @@
+# © Copyright EnterpriseDB UK Limited 2018-2025
+#
 # When a PR event is triggered, check if the PR adds or modifies the release notes.
 #
 # This is not supposed to block the merging of a PR. There are PRs which should not have
