@@ -30,7 +30,19 @@ jobs:
                   no-squash: true
                   auto-no-squash: false
                   body-prefix: "**Master branch auto-port of:** ${{  github.event.pull_request.html_url }}\r\n"
+
+            - name: Checkout repository
+              if: failure()
+              uses: actions/checkout@v4
+
+            - name: Create issue on failure
+              if: failure()
+              run: gh issue create --title "Autoport to master failed for PR ${{ github.event.pull_request.number }}" --body "The autoport to master workflow failed for PR ${{ github.event.pull_request.html_url }} on the run ${{ github.run_id }}."
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
             - name: Remove PRs head branch
+              if: success()
               uses: gcalacoci/action-delete-pr-branch@main
               env:
                   PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -52,3 +64,13 @@ jobs:
                   no-squash: true
                   auto-no-squash: false
                   body-prefix: "**Master branch auto-port of:** https://github.com/EnterpriseDB/barman-internal/pull/${{  github.event.pull_request.html_url }}\r\n"
+
+            - name: Checkout repository
+              if: failure()
+              uses: actions/checkout@v4
+
+            - name: Create issue on manual autoport failure
+              if: failure()
+              run: gh issue create --title "Autoport to master failed for PR ${{ github.event.pull_request.number }}" --body "The autoport to master workflow failed for PR ${{ github.event.pull_request.html_url }} on the run ${{ github.run_id }}."
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
