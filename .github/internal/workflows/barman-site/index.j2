@@ -1,0 +1,43 @@
+---
+layout: splash
+header:
+  overlay_color: "#000"
+  overlay_filter: "0.1"
+  overlay_image: /assets/images/logo_barman.jpg
+  cta_label: "<i class='fas fa-download'></i> Download Now"
+  cta_url: "https://github.com/EnterpriseDB/barman"
+excerpt: 'Allows your company to implement disaster recovery solutions for PostgreSQL databases with high requirements of business continuity.<br><br>Taking an online hot backup of PostgreSQL is now as easy as ordering a good espresso coffee.<br><br><small><a href="https://github.com/EnterpriseDB/barman/releases/tag/release%2F{{ version }}">Version {{ version }}</a> ({{ date.strftime("%d %b %Y") }})| <a href="https://github.com/EnterpriseDB/barman/blob/release/{{ version }}/RELNOTES.md">Release Notes</a><br><br></small> {::nomarkdown}<iframe style="display: inline-block;" src="https://ghbtns.com/github-btn.html?user=EnterpriseDB&repo=barman&type=star&count=true&size=large" frameborder="0" scrolling="0" width="160px" height="30px"></iframe><br>{:/nomarkdown}'
+
+classes:
+  - wide
+
+feature_row:
+  - image_path: /assets/images/slide_02a.png
+    alt: "Barman {{ version }} released"
+    title: "Recover your database to a point in time"
+    excerpt: "Barman relies on PostgreSQL's extremely robust and reliable <strong>Point In Time Recovery</strong> technology"
+
+  - image_path: /assets/images/slide_03a.png
+    alt: "Barman {{ version }} released"
+    title: "Control several servers from one place"
+    excerpt: "Barman allows you to remotely manage the backup and recovery phases of multiple servers from the same location"
+  - image_path: /assets/images/slide_04a.png
+    alt: "Barman {{ version }} released"
+    title: "Manage a catalogue of backups for a server"
+    excerpt: "One of the coolest features of Barman is the backup catalogue, which allows you to list, keep, delete, archive and recover several full backups under the same hood"
+---
+
+<div>WHY USE BARMAN?</div>
+<div>
+  <h2>Barman: disaster recovery for business critical PostgreSQL databases</h2>
+  <p><img src="/assets/images/elemento.png" alt="image-left" class="align-left">
+  Only one in two companies has a <strong>database disaster recovery plan</strong> in place. Among them, 50% have implemented it only after experiencing a <strong>severe data loss</strong> or <strong>down-time</strong>.
+  <p>
+  <p>
+    Do not wait until it is too late. Act pre-emptively. Discover how Barman and EnterpriseDB can help you secure your business critical PostgreSQL databases.
+  </p>
+</div>
+
+<hr>
+
+{% raw %}{% include feature_row %}{% endraw %}

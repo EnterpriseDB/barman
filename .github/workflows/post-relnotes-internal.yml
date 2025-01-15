@@ -46,6 +46,9 @@ env:
   PKG_REPO_PATH: packaging
   PACKAGING_REF: ${{ inputs.packaging-ref || 'master' }}
 
+  BARMAN_SITE_REPO_PATH: barman-site
+  BARMAN_SITE_REF: main
+
   RELNOTES_FILE_PATH: source_repo/${{ vars.RELNOTES_FILE }}
   RELNOTES_GIT_USER_NAME: ${{ vars.RELNOTES_GIT_USER_NAME }}
   RELNOTES_GIT_USER_EMAIL: ${{ vars.RELNOTES_GIT_USER_EMAIL }}
@@ -143,6 +146,14 @@ jobs:
           path: ${{ env.PKG_REPO_PATH }}
           token: ${{ secrets.GH_SLONIK }}
 
+      - name: Checkout barman.github.io git repo
+        uses: actions/checkout@v4
+        with:
+          repository: EnterpriseDB/barman.github.io
+          path: ${{ env.BARMAN_SITE_REPO_PATH }}
+          ref: ${{ env.BARMAN_SITE_REF }}
+          token: ${{ secrets.GH_SLONIK }}
+
       - name: Start a new branch from barman-internal
         working-directory: ${{ env.SOURCE_REPO_PATH }}
         run: |
@@ -153,6 +164,11 @@ jobs:
         run: |
           git switch -c ${{ env.CHANGELOGS_BRANCH_PREFIX }}/${{ env.RELEASE_VERSION }}
 
+      - name: Start a new branch from barman.github.io
+        working-directory: ${{ env.BARMAN_SITE_REPO_PATH }}
+        run: |
+          git switch -c release/${{ env.RELEASE_VERSION }}
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -161,6 +177,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/relnotes/requirements.txt
+          pip install -r ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/barman-site/requirements.txt
 
       - name: Update release notes
         run: |
@@ -179,6 +196,13 @@ jobs:
             -d "${{ env.RELEASE_DATE }}" \
             -u "${{ env.USER_TO_SIGN }}" \
             -e "${{ env.EMAIL_TO_SIGN }}"
+
+      - name: Update Barman site
+        run: |
+          python ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/barman-site/update_site.py \
+            -r "${{ env.RELEASE_VERSION }}" \
+            -d "${{ env.RELEASE_DATE }}" \
+            -p "${{ env.BARMAN_SITE_REPO_PATH }}"
 
       - name: Clean up release notes YAML files
         run: |
@@ -201,6 +225,14 @@ jobs:
           git add rpm/barman.foundationspectemplate
           git add deb/debian/changelog
           git commit -m "Automated changelogs update for ${{ env.RELEASE_VERSION }}"
+
+      - name: Add changes and commit new branch on barman.github.io
+        working-directory: ${{ env.BARMAN_SITE_REPO_PATH }}
+        run: |
+          git config user.name "${{ env.RELNOTES_GIT_USER_NAME }}"
+          git config user.email "${{ env.RELNOTES_GIT_USER_EMAIL }}"
+          git add index.html
+          git commit -m "Automated Barman site update for ${{ env.RELEASE_VERSION }}"
 
       # This step will create a PR if one does not exist yet, otherwise update
       # an existing PR with a force push.
@@ -229,5 +261,20 @@ jobs:
           repo: EnterpriseDB/barman-packaging
           base: ${{ env.PACKAGING_REF }}
           pr_title: 'Automated update of changelogs for ${{ env.RELEASE_VERSION }}'
+          git_pre_action: force-push
+          pr_labels: 'automated pr'
+
+      # This step will create a PR if one does not exist yet, otherwise update
+      # an existing PR with a force push.
+      - name: Create a PR with the new Barman site in barman.github.io
+        uses: ./.github/repo-actions/create-pull-request
+        with:
+          # Use a token with permission to create/update PR in barman-internal
+          token: ${{ secrets.GH_SLONIK }}
+          path: ${{ env.BARMAN_SITE_REPO_PATH }}
+          head: release/${{ env.RELEASE_VERSION }}
+          repo: EnterpriseDB/barman.github.io
+          base: ${{ env.BARMAN_SITE_REF }}
+          pr_title: 'Automated update of Barman site for ${{ env.RELEASE_VERSION }}'
           git_pre_action: force-push
           pr_labels: 'automated pr'
