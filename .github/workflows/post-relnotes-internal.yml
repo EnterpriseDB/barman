@@ -96,6 +96,8 @@ jobs:
                   file_path = os.path.join(directory, f_name)
                   with open(file_path, "r") as file:
                       data = yaml.safe_load(file)
+          if not release_files_count:
+              raise Exception(f"Could not find a valid release note file under {directory}.")
           if release_files_count > 1:
               raise Exception(f"{release_files_count} release files found. There should "
                                 "be just one file in the {directory} directory.")
