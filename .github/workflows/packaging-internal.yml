@@ -204,12 +204,20 @@ jobs:
           ref: ${{ env.BARMAN_REF }}
           token: ${{ env.GITHUB_TOKEN }}
 
+      - name: Checkout barman workflows
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: internal-workflows
+          ref: ${{ github.ref }}
+          token: ${{ env.GITHUB_TOKEN }}
+
       - name: Get Matrix
         id: get-matrix
         uses: ./foundation/actions/linux/job-generation/build-matrix
         with:
           # Workflow file and inputs
-          workflow-file: ./src/.github/workflows/packaging-internal.yml
+          workflow-file: ./internal-workflows/.github/workflows/packaging-internal.yml
           workflow-inputs-json: ${{ toJson(inputs) }}
           # YAML Configuration files
           images-config-file: "${{ github.workspace }}/packaging/images-config.yml"
