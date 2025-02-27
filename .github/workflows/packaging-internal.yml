@@ -534,4 +534,5 @@ jobs:
     uses: ./.github/workflows/documentation-internal.yml
     with:
       barman-ref: ${{inputs.barman-ref}}
+      workflows-ref: ${{ github.ref }}
     secrets: inherit

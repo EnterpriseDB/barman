@@ -4,7 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       barman-ref:
-        description: Barman branch/ref name
+        description: Barman branch/ref name for building docs
+        default: internal
+        required: false
+        type: string
+
+      workflows-ref:
+        description: Barman branch/ref name with workflows for publishing docs
         default: internal
         required: false
         type: string
@@ -12,7 +18,13 @@ on:
   workflow_call:
     inputs:
       barman-ref:
-        description: Barman branch/ref name
+        description: Barman branch/ref name for building docs
+        default: internal
+        required: false
+        type: string
+
+      workflows-ref:
+        description: Barman branch/ref name with workflows for publishing docs
         default: internal
         required: false
         type: string
@@ -94,7 +106,7 @@ jobs:
         shell: bash
 
   publish-docs:
-    if: startsWith(inputs.barman-ref, 'release-internal/')
+    if: startsWith(inputs.barman-ref, 'release/')
     name: Publish documentation for ${{inputs.barman-ref}}
     needs: build
     runs-on: ubuntu-22.04
@@ -103,7 +115,7 @@ jobs:
         id: set_version
         run: |
           # shellcheck disable=SC2086
-          echo "version=${RELEASE#release-internal/}" >> $GITHUB_OUTPUT
+          echo "version=${RELEASE#release/}" >> $GITHUB_OUTPUT
         shell: bash
         env:
           RELEASE: ${{ inputs.barman-ref }}
@@ -111,10 +123,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          path: src
-          ref: ${{inputs.barman-ref}}
+          path: workflows
+          ref: ${{inputs.workflows-ref}}
       - name: Publish documentation
-        uses: ./src/.github/internal/actions/publish-docs
+        uses: ./workflows/.github/internal/actions/publish-docs
         with:
           documentation-name: ${{needs.build.outputs.documentation}}
           documentation-pages-token: ${{ secrets.GH_SLONIK }}
