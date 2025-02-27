@@ -56,33 +56,11 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
 ## Pre-release work - InfoSec
 
-1. Check that all the relevant [barman-internal PRs](https://github.com/EnterpriseDB/barman-internal/pulls)
+1. Check that there are no issues related with the `auto-port` workflow reported in
+   [barman-internal issues](https://github.com/EnterpriseDB/barman-internal/issues).
+
+2. Check that all the relevant [barman-internal PRs](https://github.com/EnterpriseDB/barman-internal/pulls)
    are merged.
-
-2. Check that [barman-internal master](https://github.com/EnterpriseDB/barman-internal/tree/master)
-   is in synch with [barman master](https://github.com/EnterpriseDB/barman/tree/master)
-
-   ```bash
-   # fetch the public remote
-   git fetch public
-
-   # checkout and update the master branch
-   git checkout master
-   git pull
-
-   # compare the branches
-   git show-branch public/master master
-   ```
-
-   If it's not in synch, do so:
-
-   ```bash
-   # rebase master on public master
-   git rebase public/master
-
-   # update the remote refs
-   git push origin master --force-with-lease
-   ```
 
 3. Check that [barman-internal internal](https://github.com/EnterpriseDB/barman-internal/tree/internal)
    is in synch with [barman-internal master](https://github.com/EnterpriseDB/barman-internal/tree/master)
@@ -93,18 +71,20 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git pull
 
    # compare the branches
-   git show-branch master internal
+   git show-branch origin/master internal
    ```
 
    If it's not rebased, do so:
 
    ```bash
    # rebase internal on master
-   git rebase master
+   git rebase origin/master
 
    # update the remote refs
    git push origin internal --force-with-lease
    ```
+
+   Note: the forced-push requires an admin or code owner.
 
 4. Check that all the workflows are green on branch `internal`:
 
@@ -170,15 +150,18 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    it into the `internal` branch.
 
 4. Once the previous PR is merged, it will trigger the [post-release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/post-relnotes-internal.yml)
-   that will create a PR in `barman-internal` to update the `RELNOTES.md` file and a PR
-   in [barman-packaging](https://github.com/EnterpriseDB/barman-packaging) repo to
-   update the DEB and RPM changelogs.
+   that will:
 
-5. Ask for approval by the key people (Martín Marqués, Israel Barth, Giulio Calacoci)
-   for the PRs created by the release notes workflow. One PR is created in the
-   `barman-packaging` repository to update the `RPM` and `DEB` changelogs, while another
-   is created in the `barman-internal` repository to modify the `RELNOTES.md` file. Once
-   they approve the release notes, merge the changes in both repositories.
+   * Create a PR in [barman-internal](https://github.com/EnterpriseDB/barman-internal)
+     repo to update the `RELNOTES.md` file and removed the merged YAML file.
+   * Create a PR in [barman-packaging](https://github.com/EnterpriseDB/barman-packaging)
+     repo to update the DEB and RPM changelogs.
+   * Create a PR in [barman.github.io](https://github.com/EnterpriseDB/barman.github.io)
+     repo to update the index of the Barman website.
+
+5. Ask for approval by the key people (Martín Marqués, Israel Barth, Giulio Calacoci).
+   On the first couple of PRs. Once they approve the PRs, merge only those two PRs for
+   now.
 
 ## Pre-release work - artifacts
 
@@ -257,6 +240,9 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git push origin release-internal/3.12.0
    ```
 
+   This is only used to have tracking of which commit got tagged in the `internal`
+   branch. The actual packaging will use the `master` branch.
+
 6. Tag the `master` branch of the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
    repo:
 
@@ -271,20 +257,17 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git push origin release/3.12.0
    ```
 
-   This is only used to have tracking. The actual packaging will use the `internal`
-   branch.
-
 7. Update the `git Tag` in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
-   so it uses the final tag on the `internal` branch of `barman-internal` instead of
-   the release candidate tag -- in the example, update with `release-internal/3.12.0`.
+   so it uses the final tag on the `master` branch of `barman-internal` instead of
+   the release candidate tag -- in the example, update with `release/3.12.0`.
 
 8. Run the [Foundation packaging workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml).
    Fill the following parameters:
 
    * `Use workflow from`: with the [barman-internal internal](https://github.com/EnterpriseDB/barman-internal)
      tag, e.g. `release-internal/3.12.0`.
-   * `Barman branch/ref name`: with the [barman-internal internal](https://github.com/EnterpriseDB/barman-internal)
-     tag, e.g. `release-internal/3.12.0`.
+   * `Barman branch/ref name`: with the [barman-internal master](https://github.com/EnterpriseDB/barman-internal)
+     tag, e.g. `release/3.12.0`.
    * `Barman packaging branch/ref name`: with the [barman-packaging](https://github.com/EnterpriseDB/barman-packaging)
      tag, e.g. `release/3.12.0-1`.
    * `Maturity level of the package`: select the `release` option.
@@ -376,28 +359,47 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    commands to use `community360`, `standard` and `enterprise` instead of
    `staging_community360`, `staging_standard` and `staging_enterprise`.
 
-3. Pick all commits from [barman-internal master](https://github.com/EnterpriseDB/barman-internal/tree/master)
-   into [barman master](https://github.com/EnterpriseDB/barman/tree/master):
+3. Rebase [barman master](https://github.com/EnterpriseDB/barman/tree/master)
+   on top of [barman-internal master](https://github.com/EnterpriseDB/barman-internal/tree/master),
+   so the public repo receives the internal repo commits:
 
    ```bash
-   # fetch the public remote
+   # fetch both public and internal (origin) remote
    git fetch public
+   git fetch origin
 
-   # checkout and update the master branch
-   git checkout master
-   git pull
+   # create a local branch pointing to the public master
+   git checkout public/master
+   git checkout -b public-master
 
-   # push master as a branch of the public repo
-   # here we are using 3.12.0 as an example
-   git checkout -b sync/release/3.12.0
-   git push public sync/release-3.12.0
+   # rebase on top of (barman-internal) master
+   git rebase origin/master
+
+   # push the rebased public/master to the public repo
+   git push public master --force-with-lease
    ```
 
-4. Create a PR from `sync/release-3.12.0` to [barman master](https://github.com/EnterpriseDB/barman/tree/master).
+   Note: the forced-push requires an admin or code owner.
 
-5. Review and merge the previous PR.
+4. Rebase [barman-internal internal](https://github.com/EnterpriseDB/barman-internal/tree/internal)
+   on top of [barman-internal master](https://github.com/EnterpriseDB/barman-internal/tree/master),
+   so the internal branches are aligned:
 
-6. Tag the `master` branch of the [barman](https://github.com/EnterpriseDB/barman)
+   ```bash
+   # checkout and update the internal branch
+   git checkout internal
+   git pull
+
+   # rebase internal on master
+   git rebase origin/master
+
+   # update the remote refs
+   git push origin internal --force-with-lease
+   ```
+
+   Note: the forced-push requires an admin or code owner.
+
+5. Tag the `master` branch of the [barman](https://github.com/EnterpriseDB/barman)
    repo:
 
    ```bash
@@ -411,7 +413,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git push origin release/3.12.0
    ```
 
-7. Make the release official in the [barman](https://github.com/EnterpriseDB/barman)
+6. Make the release official in the [barman](https://github.com/EnterpriseDB/barman)
    repo:
 
    * Go to [barman tags](https://github.com/EnterpriseDB/barman/tags).
@@ -435,28 +437,30 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
    TODO: study writing an automation for this step.
 
-8. Create two tickets in [PGDG's redmine](https://redmine.postgresql.org/issues)
-   setting the `Project` field to `pgapt` for the DEB packages request and to
-   `PostgreSQL YUM Repository` for the RPM packages request.
+7. Send emails to the PGDG packaging mailing list to request that they build DEB and
+   RPM packages:
+
+   * Use [pgsql-pkg-debian@lists.postgresql.org](https://www.postgresql.org/list/pgsql-pkg-debian/)
+     for the DEB package request.
+   * Use [pgsql-pkg-yum@lists.postgresql.org](https://www.postgresql.org/list/pgsql-pkg-yum/)
+     for the RPM package request.
+
    Packages should be available in the `pgdg` repositories in a couple of days.
 
-9. Remove the `.md5` file from the downloaded `dist` artifact. Upload the remaining contents of the
+8. Remove the `.md5` file from the downloaded `dist` artifact. Upload the remaining contents of the
    `dist` artifact to PyPI, making the new version available on PyPI.
 
 ## Documentation release process
 
-1. Create a PR against [barman.github.io main](https://github.com/EnterpriseDB/barman.github.io/tree/main)
-   to update the index of [pgbarman](https://pgbarman.org/). You can use [this PR](https://github.com/EnterpriseDB/barman.github.io/pull/37/files)
-   as a template.
+1. Get the key people (Martín Marqués and/or David Wagoner) to review these PRs:
 
-    TODO: write an automation for this step. This step used to be done by the
-    `barman-deliver` repo.
+   * The PR created by [post-release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/post-relnotes-internal.yml)
+     in the [barman.github.io main](https://github.com/EnterpriseDB/barman.github.io/tree/main)
+     repo.
+   * The PR created by the [Foundation packaging workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml)
+     in the [barman-docs.github.io PRs](https://github.com/EnterpriseDB/barman-docs.github.io/pulls).
 
-2. Get the key people (Martín Marqués and/or David Wagoner) to review the PR created in
-   the previous step plus the PR created by the [Foundation packaging workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml)
-   on [barman-docs.github.io PRs](https://github.com/EnterpriseDB/barman-docs.github.io/pulls).
-
-3. Once the key people is ok about the changes introduced by both PRs, merge them, so
+2. Once the key people is ok about the changes introduced by both PRs, merge them, so
    the changes become available to the public.
 
 ## Jira release process
