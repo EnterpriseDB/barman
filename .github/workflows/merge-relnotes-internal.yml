@@ -78,7 +78,7 @@ jobs:
           git config user.name "${{ env.RELNOTES_GIT_USER_NAME }}"
           git config user.email "${{ env.RELNOTES_GIT_USER_EMAIL }}"
           git add "${{ env.RELNOTES_DIRECTORY_NAME }}/*"
-          git commit -m "Automated release notes for ${{ inputs.version }}"
+          git commit -m "Automated merge of release note YAML files for ${{ inputs.version }}"
 
       # This step will create a PR if one does not exist yet, otherwise update
       # an existing PR with a force push.
@@ -91,6 +91,6 @@ jobs:
           head: ${{ env.RELNOTES_BRANCH }}
           repo: ${{ github.repository }}
           base: ${{ inputs.base_branch }}
-          pr_title: 'Automated release notes for ${{ inputs.version }}'
+          pr_title: 'Automated merge of release note YAML files for ${{ inputs.version }}'
           git_pre_action: force-push
           pr_labels: 'port-to-master'
