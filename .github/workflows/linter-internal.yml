@@ -146,37 +146,43 @@ jobs:
           # Initialize a list to collect when conventions are not followed
           errors = []
 
-          # Check for the conventions for PRs, starting with branch name
-          # By storing the ticket number in the branch name, we also indirectly check that
-          # the commit messages and the PR description all reference the same ticket number
-          match = re.match(r'^dev/bar-(\d+)(?=[^\s]*$)', branch_name, re.IGNORECASE)
-          if match:
-            # Get the ticket number from the branch name
-            ticket_number = match.group(1)
-          else:
-            errors.append(f'Branch name {branch_name} does not follow the convention')
-            ticket_number = None
+          # There are some special branches which we should not validate against tickets
+          # because they are created as part of a release process.
+          if not branch_name.startswith((
+            "release_notes/",  # Created by (merge|post)-relnotes-internal.yml
+            "prepare-release/",  # Created by the person conducting the release
+          )):
+            # Check for the conventions for PRs, starting with branch name
+            # By storing the ticket number in the branch name, we also indirectly check that
+            # the commit messages and the PR description all reference the same ticket number
+            match = re.match(r'^dev/bar-(\d+)(?=[^\s]*$)', branch_name, re.IGNORECASE)
+            if match:
+              # Get the ticket number from the branch name
+              ticket_number = match.group(1)
+            else:
+              errors.append(f'Branch name {branch_name} does not follow the convention')
+              ticket_number = None
 
-          if ticket_number:
-            # Check the PR description for ticket reference
-            if not re.search(rf"^References: BAR-{ticket_number}(?=\.|\s+|$)", pr_description, re.IGNORECASE | re.MULTILINE):
-              errors.append(f'PR description does not reference BAR-{ticket_number}')
+            if ticket_number:
+              # Check the PR description for ticket reference
+              if not re.search(rf"^References: BAR-{ticket_number}(?=\.|\s+|$)", pr_description, re.IGNORECASE | re.MULTILINE):
+                errors.append(f'PR description does not reference BAR-{ticket_number}')
 
-            # Check PR commit messages for the ticket reference
-            # Get the target branch from the PR payload
-            target_branch = event_payload['pull_request']['base']['ref']
-            # Get a list of commits that exist only in the source branch but not in the target branch
-            commit_hashes = subprocess.check_output(
-              ['git', 'rev-list', '--right-only', f'origin/{target_branch}...{branch_name}']
-            ).decode().split()
+              # Check PR commit messages for the ticket reference
+              # Get the target branch from the PR payload
+              target_branch = event_payload['pull_request']['base']['ref']
+              # Get a list of commits that exist only in the source branch but not in the target branch
+              commit_hashes = subprocess.check_output(
+                ['git', 'rev-list', '--right-only', f'origin/{target_branch}...{branch_name}']
+              ).decode().split()
 
-            # Check each commit message for the ticket reference
-            for commit_hash in commit_hashes:
-              commit_message = subprocess.check_output(
-                ['git', 'show', '-s', '--format=%b', commit_hash]
-              ).decode()
-              if not re.search(rf"^References: BAR-{ticket_number}(?=\.|\s+|$)", commit_message, re.IGNORECASE | re.MULTILINE):
-                errors.append(f'Commit {commit_hash} does not reference BAR-{ticket_number}')
+              # Check each commit message for the ticket reference
+              for commit_hash in commit_hashes:
+                commit_message = subprocess.check_output(
+                  ['git', 'show', '-s', '--format=%b', commit_hash]
+                ).decode()
+                if not re.search(rf"^References: BAR-{ticket_number}(?=\.|\s+|$)", commit_message, re.IGNORECASE | re.MULTILINE):
+                  errors.append(f'Commit {commit_hash} does not reference BAR-{ticket_number}')
 
           exit_code = 0
           comments = []
