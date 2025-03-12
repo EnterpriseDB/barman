@@ -90,7 +90,7 @@ env:
 
 jobs:
   prepare:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
 
     outputs:
@@ -174,7 +174,7 @@ jobs:
           secret: ${{ secrets.PASSPHRASE }}
 
   generate-jobs:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: prepare
 
@@ -250,7 +250,7 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.generate-jobs.outputs.matrix-json) }}
 
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout foundation repository
         if: ${{ matrix.architecture == 'amd64' }}
@@ -279,7 +279,7 @@ jobs:
           type: ${{ matrix.package-type }}
 
   enrich-packaging-matrix:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [prepare, generate-jobs]
 
@@ -383,7 +383,7 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.enrich-packaging-matrix.outputs.matrix-json) }}
 
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout foundation repository
         uses: actions/checkout@v4
@@ -491,7 +491,7 @@ jobs:
 
   manifest:
     needs: [smoke-tests, prepare]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout foundation repository
         uses: actions/checkout@v4
@@ -513,7 +513,7 @@ jobs:
 
   conveyor-upload:
     needs: [manifest, smoke-tests]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     permissions:
       id-token: write
       contents: read
