@@ -33,11 +33,17 @@ jobs:
   update_relnotes:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repo
+      - name: Checkout barman-internal git repo source code
         uses: actions/checkout@v4
         with:
           path: ${{ env.SOURCE_REPO_PATH }}
           ref: ${{ inputs.base_branch }}
+
+      - name: Checkout barman-internal git repo workflows
+        uses: actions/checkout@v4
+        with:
+          path: internal-workflows
+          ref: ${{ github.ref }}
 
       - name: Checkout repo-actions
         uses: actions/checkout@v4
@@ -59,11 +65,11 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install -r ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/relnotes/requirements.txt
+          pip install -r internal-workflows/.github/internal/workflows/relnotes/requirements.txt
 
       - name: Update release notes
         run: |
-          python ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/relnotes/merge_relnotes.py \
+          python internal-workflows/.github/internal/workflows/relnotes/merge_relnotes.py \
             -s "${{ env.RELNOTES_DIRECTORY_PATH }}" \
             -v "${{ inputs.version }}" \
             -d "${{ inputs.date }}"

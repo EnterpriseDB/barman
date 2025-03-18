@@ -122,7 +122,13 @@ jobs:
       RELEASE_VERSION: ${{ needs.get-release-version-and-date.outputs.version }}
       RELEASE_DATE: ${{ needs.get-release-version-and-date.outputs.date }}
     steps:
-      - name: Checkout barman-internal git repo
+      - name: Checkout barman-internal git repo workflows
+        uses: actions/checkout@v4
+        with:
+          path: internal-workflows
+          ref: ${{ github.ref }}
+
+      - name: Checkout barman-internal git repo source code
         uses: actions/checkout@v4
         with:
           path: ${{ env.SOURCE_REPO_PATH }}
@@ -176,12 +182,12 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install -r ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/relnotes/requirements.txt
-          pip install -r ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/barman-site/requirements.txt
+          pip install -r internal-workflows/.github/internal/workflows/relnotes/requirements.txt
+          pip install -r internal-workflows/.github/internal/workflows/barman-site/requirements.txt
 
       - name: Update release notes
         run: |
-          python ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/relnotes/update_relnotes.py \
+          python internal-workflows/.github/internal/workflows/relnotes/update_relnotes.py \
             -s "${{ env.SOURCE_REPO_PATH }}"/"${{ env.RELNOTES_DIRECTORY }}" \
             -o "${{ env.RELNOTES_FILE_PATH }}" \
             -v "${{ env.RELEASE_VERSION }}" \
@@ -189,7 +195,7 @@ jobs:
 
       - name: Update specs and changelogs
         run: |
-          python ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/relnotes/update_changelogs.py \
+          python internal-workflows/.github/internal/workflows/relnotes/update_changelogs.py \
             -s "${{ env.SOURCE_REPO_PATH }}"/"${{ env.RELNOTES_DIRECTORY }}" \
             -o "${{ env.PKG_REPO_PATH }}/rpm/barman.foundationspectemplate,${{ env.PKG_REPO_PATH }}/deb/debian/changelog" \
             -v "${{ env.RELEASE_VERSION }}" \
@@ -199,7 +205,7 @@ jobs:
 
       - name: Update Barman site
         run: |
-          python ${{ env.SOURCE_REPO_PATH }}/.github/internal/workflows/barman-site/update_site.py \
+          python internal-workflows/.github/internal/workflows/barman-site/update_site.py \
             -r "${{ env.RELEASE_VERSION }}" \
             -d "${{ env.RELEASE_DATE }}" \
             -p "${{ env.BARMAN_SITE_REPO_PATH }}"
