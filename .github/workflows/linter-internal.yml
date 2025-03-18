@@ -151,6 +151,7 @@ jobs:
           if not branch_name.startswith((
             "release_notes/",  # Created by (merge|post)-relnotes-internal.yml
             "prepare-release/",  # Created by the person conducting the release
+            "cherrypick-commits/",  # Created by the person conducting the release
           )):
             # Check for the conventions for PRs, starting with branch name
             # By storing the ticket number in the branch name, we also indirectly check that
