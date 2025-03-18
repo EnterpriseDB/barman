@@ -6,7 +6,9 @@ name: Linters (internal)
 on:
   pull_request:
     branches:
+      - master
       - internal
+      - 'REL_[0-9]+_[0-9]+_STABLE'
     types:
       - opened
       - edited
@@ -19,6 +21,7 @@ on:
     branches:
       - master
       - internal
+      - 'REL_[0-9]+_[0-9]+_STABLE'
 
   schedule:
     # Lint code base every Monday 12:00 am. The idea here is to catch possible

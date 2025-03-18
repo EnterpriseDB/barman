@@ -3,12 +3,15 @@ name: Foundation packaging workflow
 on:
   pull_request:
     branches:
+      - master
       - internal
+      - 'REL_[0-9]+_[0-9]+_STABLE'
 
   push:
     branches:
       - master
       - internal
+      - 'REL_[0-9]+_[0-9]+_STABLE'
 
   workflow_dispatch:
     inputs:
