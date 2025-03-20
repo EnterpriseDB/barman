@@ -240,8 +240,10 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git push origin release-internal/3.12.0
    ```
 
-   This is only used to have tracking of which commit got tagged in the `internal`
-   branch. The actual packaging will use the `master` branch.
+   This tag on the `internal` branch is required because the Foundation Packaging
+   framework requires a tagged workflow in order to run with the `release` maturity.
+   In any case, although the packaging logic is from this tag on the `internal` branch,
+   it will use the source code from a tag in the `master` branch when packaging.
 
 6. Tag the `master` branch of the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
    repo:
@@ -331,6 +333,10 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
    1. Log into [EDB Lantern Release Promoter](https://lantern.edb.dev/release/foundation/releases).
 
+      Note: to access the promoter page, you need the "promoter" privilege in Lantern.
+      If you don't have such privilege, you will be redirected to the dashboard, and you
+      won't be able to proceed with the next 4 steps in this sub-list.
+
    2. Locate `Barman` in the list of products on the left and click on it.
 
    3. At the top of the page a list of recent workflow runs should be visible. The left
@@ -376,10 +382,8 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git rebase origin/master
 
    # push the rebased public/master to the public repo
-   git push public master --force-with-lease
+   git push public master
    ```
-
-   Note: the forced-push requires an admin or code owner.
 
 4. Rebase [barman-internal internal](https://github.com/EnterpriseDB/barman-internal/tree/internal)
    on top of [barman-internal master](https://github.com/EnterpriseDB/barman-internal/tree/master),
@@ -446,6 +450,12 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
      for the RPM package request.
 
    Packages should be available in the `pgdg` repositories in a couple of days.
+
+   Note: unless you have your e-mail associated with a Postgres account which is
+   subscribed to the PGDG mailing list, you won't be able to send e-mails to the
+   PGDG mailing list. Access the following link to create your account and
+   subscribe to the mailing list, if you have not yet done that:
+   [PostgreSQL mailing lists](https://lists.postgresql.org/)
 
 8. Remove the `.md5` file from the downloaded `dist` artifact. Upload the remaining contents of the
    `dist` artifact to PyPI, making the new version available on PyPI.
