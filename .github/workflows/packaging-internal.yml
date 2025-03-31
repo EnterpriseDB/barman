@@ -90,6 +90,9 @@ env:
 
 jobs:
   prepare:
+    # Skip packaging for release notes PRs. We need to reevaluate this in every
+    # job because the environment context is not available before the job creation.
+    if: github.event_name != 'pull_request' || !startsWith(github.event.pull_request.head.ref, 'release_notes/')
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -174,6 +177,9 @@ jobs:
           secret: ${{ secrets.PASSPHRASE }}
 
   generate-jobs:
+    # Skip packaging for release notes PRs. We need to reevaluate this in every
+    # job because the environment context is not available before the job creation.
+    if: github.event_name != 'pull_request' || !startsWith(github.event.pull_request.head.ref, 'release_notes/')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: prepare
@@ -243,6 +249,9 @@ jobs:
           cat "${{ github.workspace }}/artifacts/get_matrix.json"
 
   package:
+    # Skip packaging for release notes PRs. We need to reevaluate this in every
+    # job because the environment context is not available before the job creation.
+    if: github.event_name != 'pull_request' || !startsWith(github.event.pull_request.head.ref, 'release_notes/')
     name: ${{ matrix.name }}
     needs: generate-jobs
     strategy:
@@ -279,6 +288,9 @@ jobs:
           type: ${{ matrix.package-type }}
 
   enrich-packaging-matrix:
+    # Skip packaging for release notes PRs. We need to reevaluate this in every
+    # job because the environment context is not available before the job creation.
+    if: github.event_name != 'pull_request' || !startsWith(github.event.pull_request.head.ref, 'release_notes/')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [prepare, generate-jobs]
@@ -376,6 +388,9 @@ jobs:
           echo "'${{ steps.build-matrix.outputs.matrix-json }}'"
 
   smoke-tests:
+    # Skip packaging for release notes PRs. We need to reevaluate this in every
+    # job because the environment context is not available before the job creation.
+    if: github.event_name != 'pull_request' || !startsWith(github.event.pull_request.head.ref, 'release_notes/')
     name: smoke-${{ matrix.name }}
     needs: [package, enrich-packaging-matrix]
     strategy:
@@ -490,6 +505,9 @@ jobs:
               ${{ github.workspace }}/packages/${{ matrix.distro }}-${{ matrix.distro-version }}-${{ matrix.architecture }}/*.${{ matrix.package-type }}
 
   manifest:
+    # Skip packaging for release notes PRs. We need to reevaluate this in every
+    # job because the environment context is not available before the job creation.
+    if: github.event_name != 'pull_request' || !startsWith(github.event.pull_request.head.ref, 'release_notes/')
     needs: [smoke-tests, prepare]
     runs-on: ubuntu-latest
     steps:
@@ -512,6 +530,9 @@ jobs:
         uses: ./foundation/actions/publish/manifest
 
   conveyor-upload:
+    # Skip packaging for release notes PRs. We need to reevaluate this in every
+    # job because the environment context is not available before the job creation.
+    if: github.event_name != 'pull_request' || !startsWith(github.event.pull_request.head.ref, 'release_notes/')
     needs: [manifest, smoke-tests]
     runs-on: ubuntu-latest
     permissions:
@@ -530,6 +551,9 @@ jobs:
         uses: ./foundation/actions/publish/conveyor-upload
 
   documentation:
+    # Skip packaging for release notes PRs. We need to reevaluate this in every
+    # job because the environment context is not available before the job creation.
+    if: github.event_name != 'pull_request' || !startsWith(github.event.pull_request.head.ref, 'release_notes/')
     needs: [manifest, smoke-tests]
     uses: ./.github/workflows/documentation-internal.yml
     with:

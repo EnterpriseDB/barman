@@ -12,6 +12,8 @@ on:
 
 jobs:
   unit-tests:
+    # Skip unit tests for release notes PRs
+    if: github.event_name != 'pull_request' || !startsWith(github.event.pull_request.head.ref, 'release_notes/')
     name: "Python ${{ matrix.python-version }} ${{ matrix.tox-env }}"
     runs-on: ubuntu-20.04
     strategy:
