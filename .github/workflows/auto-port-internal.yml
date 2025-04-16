@@ -26,7 +26,7 @@ jobs:
               with:
                   target-branch: master
                   pull-request: ${{ github.event.pull_request.url }}
-                  auth: ${{ github.token }}
+                  auth: ${{ secrets.GH_SLONIK }}
                   no-squash: true
                   auto-no-squash: false
                   body-prefix: "**Master branch auto-port of:** ${{  github.event.pull_request.html_url }}\r\n"
@@ -60,7 +60,7 @@ jobs:
               with:
                   target-branch: master
                   pull-request: https://api.github.com/repos/EnterpriseDB/barman-internal/pulls/${{ inputs.pr-number }}
-                  auth: ${{ github.token }}
+                  auth: ${{ secrets.GH_SLONIK }}
                   no-squash: true
                   auto-no-squash: false
                   body-prefix: "**Master branch auto-port of:** https://github.com/EnterpriseDB/barman-internal/pull/${{  github.event.pull_request.html_url }}\r\n"
