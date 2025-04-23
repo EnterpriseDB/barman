@@ -70,6 +70,41 @@ jobs:
           echo "PROJECT_NAME=${{ github.event.repository.name }}" >> "$GITHUB_ENV"
           echo "PROJECT_VERSION=${{ github.ref_name }}" >> "$GITHUB_ENV"
 
+      # If the workflow is running against the master branch, or against a branch
+      # that descends from master, then we need to checkout the internal branch
+      # as a workaround, to fetch the Black Duck hooks.
+      - name: Check if foundation configuration exists
+        run: |
+          # Enable debugging
+          set -x
+
+          # Check if the foundation-security configuration exists
+          if [ ! -d "source/.github/foundation/security" ]
+          then
+            echo "FOUNDATION_SECURITY_CONFIG_NOT_FOUND=true" >> "$GITHUB_ENV"
+          else
+            echo "FOUNDATION_SECURITY_CONFIG_NOT_FOUND=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Checkout internal branch
+        if: ${{ env.FOUNDATION_SECURITY_CONFIG_NOT_FOUND == 'true' }}
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: internal
+          path: internal-source
+          token: ${{ secrets.GH_SLONIK }}
+
+      - name: Copy foundation configuration
+        if: ${{ env.FOUNDATION_SECURITY_CONFIG_NOT_FOUND == 'true' }}
+        run: |
+          # Enable debugging
+          set -x
+
+          # Copy the foundation-security configuration from the internal branch
+          mkdir -vp source/.github/foundation/security
+          cp -vr internal-source/.github/foundation/security source/.github/foundation/
+
       - name: Get short hash
         shell: bash
         if: ${{ inputs.scan-mode == 'INTELLIGENT' }}
