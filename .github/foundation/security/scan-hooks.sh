@@ -61,7 +61,7 @@ if [ "${FS_SCANNER}" = "sonarqube" ]; then
             # to live in the root of the repository. As we maintain that file in a
             # separate directory, we make this copy here to the expected location.
             echo "Copy sonar-project.properties"
-            cp internal/sonar-project.properties sonar-project.properties
+            cp .github/foundation/security/sonar-project.properties sonar-project.properties
 
             echo "Create coverage report"
             mkdir -p coverage-reports
