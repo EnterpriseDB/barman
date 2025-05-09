@@ -124,7 +124,8 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 8. Once approved, merged the previous PR into the release branch, e.g.
    `REL_3_12_STABLE`.
 
-9. Check that all the workflows are green on the release branch, e.g. `REL_3_12_STABLE`:
+9. Run the workflows below and make sure they are green on the release branch, e.g.
+   `REL_3_12_STABLE`:
 
    * [Foundation packaging](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml)
    * [Unit tests](https://github.com/EnterpriseDB/barman-internal/actions/workflows/main-internal.yml)
@@ -132,6 +133,11 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    * [SonarQube scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml)
    * [Black Duck scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/blackduck-scan-internal.yml)
    * [Trufflehog scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/trufflehog-scan-internal.yml)
+
+   Note: fill `Use workflow from` as `internal`, so it uses the workflow code from the
+   `internal` branch, and set the source code checkout in the workflow parameters as the
+   release branch, e.g. `REL_3_12_STABLE`, so the workflow uses the source code of Barman
+   from that branch.
 
 10. Check that all the relevant [barman-packaging PRs](https://github.com/EnterpriseDB/barman-packaging/pulls)
     are merged.
@@ -143,7 +149,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
     # create and push the release candidate tag
     # here we use 3.12.1-rc as an example
     git tag -sam 'Release candidate 3.12.1' release/3.12.1-rc
-    git push origin release-internal/3.12.1-rc
+    git push origin release/3.12.1-rc
     ```
 
 12. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
@@ -178,8 +184,15 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    created by the release notes workflow. If they are ok about the release notes, merge
    it into the `REL_3_12_STABLE` branch.
 
-5. Once the previous PR is merged, it will trigger the [post-release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/post-relnotes-internal.yml)
-   that will:
+5. Once the previous PR is merged, manually run the [post-release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/post-relnotes-internal.yml)
+   with the following parameters:
+
+   * `Use workflow from`: `internal`.
+   * `Base branch from internal repository`: with the release branch, e.g.
+     `REL_3_12_STABLE`.
+   * `Base branch from packaging repository`: `master`
+
+   That run will:
 
    * Create a PR in [barman-internal](https://github.com/EnterpriseDB/barman-internal)
      repo to update the `RELNOTES.md` file and removed the merged YAML file.
@@ -467,6 +480,22 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git push public REL_3_12_STABLE
    ```
 
+   Note: if the release branch doesn't exist yet in the public repo, which usually occurs
+   when you are releasing the first patch version of a minor (e.g. 3.12.1), then you can
+   skip the above steps and use the following steps instead:
+
+   ```bash
+   # fetch public remote
+   git fetch public
+
+   # Checkout the release branch and pull changes
+   git checkout REL_3_12_STABLE
+   git pull
+
+   # Push the release branch from the internal to the public repo
+   git push public REL_3_12_STABLE
+   ```
+
 6. Tag the release branch of the [barman](https://github.com/EnterpriseDB/barman)
    repo:
 
@@ -505,13 +534,13 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
    TODO: study writing an automation for this step.
 
-8. Send emails to the PGDG packaging mailing list to request that they build DEB and
-   RPM packages:
+8. Warn PGDG pacakgers about the new version of Barman, so they can build DEB and RPM
+   packages for Barman and upload to PGDG repositories:
 
-   * Use [pgsql-pkg-debian@lists.postgresql.org](https://www.postgresql.org/list/pgsql-pkg-debian/)
+   * Send an e-mail to [pgsql-pkg-debian@lists.postgresql.org](https://www.postgresql.org/list/pgsql-pkg-debian/)
      for the DEB package request.
-   * Use [pgsql-pkg-yum@lists.postgresql.org](https://www.postgresql.org/list/pgsql-pkg-yum/)
-     for the RPM package request.
+   * Create a new issue in [pgdg-rpms](https://github.com/pgdg-packaging/pgdg-rpms/issues/new)
+     GitHub repository for the RPM package request.
 
    Packages should be available in the `pgdg` repositories in a couple of days.
 
@@ -521,8 +550,38 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    subscribe to the mailing list, if you have not yet done that:
    [PostgreSQL mailing lists](https://lists.postgresql.org/)
 
-9. Remove the `.md5` file from the downloaded `dist` artifact. Upload the remaining contents of the
-   `dist` artifact to PyPI, making the new version available on PyPI.
+9. Remove the `.md5` file from the downloaded `dist` artifact. Upload the remaining
+   contents of the `dist` artifact (the wheel and the tarball files) to PyPI, making the
+   new version available on PyPI:
+
+   ```bash
+   # Run this command once for each file.
+   # Replace "FILE" with the path of the file to be uploaded.
+   python3 -m twine upload --repository barman FILE
+   ```
+
+   Note: this step requires a couple of things:
+
+   * That you have installed the `twine` pip module.
+   * That you have a configuration for `twine`. Essentially, a file `~/.pypirc` with a
+     content like this, replacing `YOUR_PYPI_TOKEN` with your PyPI token for the Barman
+     project in PyPI:
+
+     ```ini
+     [distutils]
+       index-servers =
+         pypi
+         barman
+
+     [pypi]
+       username = __token__
+       password = YOUR_PYPI_TOKEN
+
+     [barman]
+       repository = https://upload.pypi.org/legacy/
+       username = __token__
+       password = YOUR_PYPI_TOKEN
+     ```
 
 ## Documentation release process
 

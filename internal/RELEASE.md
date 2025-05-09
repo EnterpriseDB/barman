@@ -113,6 +113,10 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    * [Black Duck scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/blackduck-scan-internal.yml)
    * [Trufflehog scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/trufflehog-scan-internal.yml)
 
+   Note: ideally we should check that they are green on the branch `master`. But taking
+   into consideration that `internal` is a "copy" of `master` plus internal-only commits,
+   we should be fine by simply checking the `internal` branch workflow runs in this case.
+
 6. Check that all the relevant [barman-packaging PRs](https://github.com/EnterpriseDB/barman-packaging/pulls)
    are merged.
 
@@ -451,13 +455,13 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
    TODO: study writing an automation for this step.
 
-7. Send emails to the PGDG packaging mailing list to request that they build DEB and
-   RPM packages:
+7. Warn PGDG pacakgers about the new version of Barman, so they can build DEB and RPM
+   packages for Barman and upload to PGDG repositories:
 
-   * Use [pgsql-pkg-debian@lists.postgresql.org](https://www.postgresql.org/list/pgsql-pkg-debian/)
+   * Send an e-mail to [pgsql-pkg-debian@lists.postgresql.org](https://www.postgresql.org/list/pgsql-pkg-debian/)
      for the DEB package request.
-   * Use [pgsql-pkg-yum@lists.postgresql.org](https://www.postgresql.org/list/pgsql-pkg-yum/)
-     for the RPM package request.
+   * Create a new issue in [pgdg-rpms](https://github.com/pgdg-packaging/pgdg-rpms/issues/new)
+     GitHub repository for the RPM package request.
 
    Packages should be available in the `pgdg` repositories in a couple of days.
 
@@ -467,8 +471,38 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    subscribe to the mailing list, if you have not yet done that:
    [PostgreSQL mailing lists](https://lists.postgresql.org/)
 
-8. Remove the `.md5` file from the downloaded `dist` artifact. Upload the remaining contents of the
-   `dist` artifact to PyPI, making the new version available on PyPI.
+8. Remove the `.md5` file from the downloaded `dist` artifact. Upload the remaining
+   contents of the `dist` artifact (the wheel and the tarball files) to PyPI, making the
+   new version available on PyPI:
+
+   ```bash
+   # Run this command once for each file.
+   # Replace "FILE" with the path of the file to be uploaded.
+   python3 -m twine upload --repository barman FILE
+   ```
+
+   Note: this step requires a couple of things:
+
+   * That you have installed the `twine` pip module.
+   * That you have a configuration for `twine`. Essentially, a file `~/.pypirc` with a
+     content like this, replacing `YOUR_PYPI_TOKEN` with your PyPI token for the Barman
+     project in PyPI:
+
+     ```ini
+     [distutils]
+       index-servers =
+         pypi
+         barman
+
+     [pypi]
+       username = __token__
+       password = YOUR_PYPI_TOKEN
+
+     [barman]
+       repository = https://upload.pypi.org/legacy/
+       username = __token__
+       password = YOUR_PYPI_TOKEN
+     ```
 
 ## Documentation release process
 
