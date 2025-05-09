@@ -8,16 +8,12 @@ Assuming you want to release Barman on a date `T`, this is the timeline of the p
 using number of days relative to `T`:
 
 * `T - 4`:
-  * Create an RC tag and make it available for the InfoSec team through an entry in the
-    release schedule of Lantern.
-  * Small code changes related with bug fixes can still be performed.
-* `T - 2`:
   * Code freeze on the `internal` branch of the `barman-internal` repository.
-  * Run the action that processes the final release notes PR.
-  * Ask for approval of the release notes to Martín Marqués and/or David Wagoner.
-* `T - 1`:
-  * Merge Release Notes PR and produce release packages and artifacts. These will live
-    in the staging repositories.
+  * Create and merge the release notes.
+  * Create a tag and produce release packages and artifacts. These will live in the
+    staging repositories.
+  * Make the tag available for the InfoSec team through an entry in the release schedule
+    of Lantern.
   * Ask for approval of the release packaging run to Tom Kincaid.
 * `T`:
   * Promote the EDB packages to the production repositories.
@@ -30,14 +26,16 @@ using number of days relative to `T`:
 For the detailed steps please refer to the next sections, which will describe how to
 handle the release in each piece that is involved:
 
+* [Pre-release work - prepare branches](#pre-release-work---prepare-branches): steps to
+  be conducted on `T - 4`. Refers to preparing the branches for the release.
+* [Pre-release work - release notes](#pre-release-work---release-notes): steps to be
+  conducted on `T - 4`. Refers to producing the release notes.
+* [Pre-release work - artifacts](#pre-release-work---artifacts): steps to be conducted
+  on `T - 4`. Refers to producing all the artifacts related with the release, and
+  getting everything ready for the release itself.
 * [Pre-release work - InfoSec](#pre-release-work---infosec): steps to be conducted on
   `T - 4`. Refers to compliance with security policies and getting approval by the
   InfoSec team.
-* [Pre-release work - release notes](#pre-release-work---release-notes): steps to be
-  conducted on `T - 2`. Refers to producing the release notes.
-* [Pre-release work - artifacts](#pre-release-work---artifacts): steps to be conducted
-  on `T - 1`. Refers to producing all the artifacts related with the release, and
-  getting everything ready for the release itself.
 * [Cloudsmith/PyPI/GitHub release process](#cloudsmithpypigithub-release-process): steps
   to be conducted on `T`. Covers the release on Cloudsmith, PyPI and GitHub, which takes
   care of making new packages and wheels available to users.
@@ -52,26 +50,21 @@ Note: this document assumes you have a local checkout of the [barman-internal re
 Also, it assumes your local checkout has a custom git remote called `public`, which
 points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
-## Pre-release work - InfoSec
+## Pre-release work - prepare branches
 
 1. Create a release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
    Refer to the steps in [their docs](https://enterprisedb.atlassian.net/wiki/spaces/PD/pages/4148658204/Working+with+Scheduled+Releases+in+Lantern).
-   You can use [this release](https://lantern.edb.dev/release/foundation/release-scheduling?r=176)
+   You can use [this release](https://lantern.edb.dev/release/foundation/release-scheduling?r=700)
    as an example of how to fill the info, in short:
 
-   * `Product Name`: `barman-internal`.
+   * `Foundation Packaging Repo / Product Name`: `barman-internal`.
    * `Version Number`: the version being released, e.g. `3.12.1`.
    * `Release Date`: the `T` date.
+   * `This is an open-source project`: checked.
    * `Release Leader`: select `tom.kincaid@enterprisedb.com`.
-   * `git Repository name`: fill with `https://github.com/EnterpriseDB/barman-internal`.
-   * `git Development branch`: the release branch being used, e.g. `REL_3_12_STABLE`.
+   * `git Source Repo`: fill with `https://github.com/EnterpriseDB/barman-internal`.
+   * `git Release branch`: the release branch being used, e.g. `REL_3_12_STABLE`.
    * `git Tag`: empty for now.
-   * `Blackduck Scan Link`: empty for now.
-   * `Sonarqube Scan Link`: empty for now.
-   * `Justification for Exclusion of Documentation`: fill with "docs maintained out of
-     the EDB docs platform".
-   * `Justification for Exclusion of Release Notes`: fill with "release notes maintained
-     out of the EDB docs platform".
 
 2. Check that there are no issues related with the `auto-port` workflow reported in
    [barman-internal issues](https://github.com/EnterpriseDB/barman-internal/issues).
@@ -106,7 +99,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    ```bash
    # get list of commits present in master but not in the temporary branch,
    # e.g. cherrypick-commits/3.12.1
-   git log --format="%h %s" --cherry-pick --oneline --left-only --no-merges master...cherrypick-commits/3.12.1
+   git log --format="%h %s" --cherry-pick --oneline --left-only --no-merges origin/master...cherrypick-commits/3.12.1
 
    # for each relevant commit, cherry-pick into the temporary branch
    git cherry-pick COMMIT_HASH_1 COMMIT_HASH_2 ...
@@ -123,45 +116,6 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
 8. Once approved, merged the previous PR into the release branch, e.g.
    `REL_3_12_STABLE`.
-
-9. Run the workflows below and make sure they are green on the release branch, e.g.
-   `REL_3_12_STABLE`:
-
-   * [Foundation packaging](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml)
-   * [Unit tests](https://github.com/EnterpriseDB/barman-internal/actions/workflows/main-internal.yml)
-   * [Linters](https://github.com/EnterpriseDB/barman-internal/actions/workflows/linter-internal.yml)
-   * [SonarQube scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml)
-   * [Black Duck scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/blackduck-scan-internal.yml)
-   * [Trufflehog scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/trufflehog-scan-internal.yml)
-
-   Note: fill `Use workflow from` as `internal`, so it uses the workflow code from the
-   `internal` branch, and set the source code checkout in the workflow parameters as the
-   release branch, e.g. `REL_3_12_STABLE`, so the workflow uses the source code of Barman
-   from that branch.
-
-10. Check that all the relevant [barman-packaging PRs](https://github.com/EnterpriseDB/barman-packaging/pulls)
-    are merged.
-
-11. Create a release candidate tag in the release branch, so the InfoSec team is
-    able to verify our release.
-
-    ```bash
-    # create and push the release candidate tag
-    # here we use 3.12.1-rc as an example
-    git tag -sam 'Release candidate 3.12.1' release/3.12.1-rc
-    git push origin release/3.12.1-rc
-    ```
-
-12. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
-    Update these fields:
-
-    * `git Tag`: the tag created in the previous step, e.g. `release/3.12.1-rc`.
-    * `Blackduck Scan Link`: the link to the SBOM generated in BlackDuck for this release
-      candidate tag.
-    * `Sonarqube Scan Link`: the link to the SonarQube report for this release candidate
-      tag.
-
-13. Wait for InfoSec approval of security workflow runs.
 
 ## Pre-release work - release notes
 
@@ -215,7 +169,25 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
 ## Pre-release work - artifacts
 
-1. Prepare the changes for the release:
+1. Run the workflows below and make sure they are green on the release branch, e.g.
+   `REL_3_12_STABLE`:
+
+   * [Foundation packaging](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml)
+   * [Unit tests](https://github.com/EnterpriseDB/barman-internal/actions/workflows/main-internal.yml)
+   * [Linters](https://github.com/EnterpriseDB/barman-internal/actions/workflows/linter-internal.yml)
+   * [SonarQube scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml)
+   * [Black Duck scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/blackduck-scan-internal.yml)
+   * [Trufflehog scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/trufflehog-scan-internal.yml)
+
+   Note: fill `Use workflow from` as `internal`, so it uses the workflow code from the
+   `internal` branch, and set the source code checkout in the workflow parameters as the
+   release branch, e.g. `REL_3_12_STABLE`, so the workflow uses the source code of Barman
+   from that branch.
+
+2. Check that all the relevant [barman-packaging PRs](https://github.com/EnterpriseDB/barman-packaging/pulls)
+    are merged.
+
+3. Prepare the changes for the release:
 
    1. Create a branch:
 
@@ -268,13 +240,13 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    5. Create a PR from `prepare-release/3.12.1` to the release branch, e.g.
       `REL_3_12_STABLE`.
 
-2. Review the PR created in the previous step and merge it into the release branch,
+4. Review the PR created in the previous step and merge it into the release branch,
    e.g. `REL_3_12_STABLE` branch, if it looks fine.
 
    Note: this commit should not be cherry-picked into `internal` nor `master`. This is
    a patch-only release, so its version won't appear in the main branches.
 
-3. Tag the `master` branch of the [barman-packaging](https://github.com/EnterpriseDB/barman-packaging)
+5. Tag the `master` branch of the [barman-packaging](https://github.com/EnterpriseDB/barman-packaging)
    repo:
 
    ```bash
@@ -290,7 +262,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git push origin release/3.12.1-1
    ```
 
-4. Tag the `internal` branch of the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
+6. Tag the `internal` branch of the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
    repo:
 
    ```bash
@@ -309,7 +281,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    In any case, although the packaging logic is from this tag on the `internal` branch,
    it will use the source code from a tag in the `master` branch when packaging.
 
-5. Tag the release branch of the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
+7. Tag the release branch of the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
    repo:
 
    ```bash
@@ -323,11 +295,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git push origin release/3.12.1
    ```
 
-6. Update the `git Tag` in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
-   so it uses the final tag on the release branch of `barman-internal` instead of
-   the release candidate tag -- in the example, update with `release/3.12.1`.
-
-7. Run the [Foundation packaging workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml).
+8. Run the [Foundation packaging workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml).
    Fill the following parameters:
 
    * `Use workflow from`: with the workflow tag, e.g. `release-internal/3.12.1`.
@@ -348,7 +316,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    * Build and upload several artifacts to GitHub, including the PDF documentation and
      the Barman dist files.
 
-8. Monitor the [Foundation packaging workflow run](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml).
+9. Monitor the [Foundation packaging workflow run](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml).
    Once all jobs in the run, including `Publish packages`, have green flags, check if
    the packages reached the `staging_community360`, `staging_standard`, and
    `staging_enterprise` Cloudsmith repos. You can do that using either of the following
@@ -383,17 +351,31 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
      TODO: study writing an automation for this step.
 
-9. After a successful run, in the [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
-   update the schedule to associate it with the run ID of the workflow run of the
-   previous step.
+## Pre-release work - InfoSec
 
-10. Ask for approval of the run by the release leader (Tom Kincaid).
+1. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
+   Add the tag:
+
+   * `git Tag`: with the release branch tag, e.g. `release/3.12.1`.
+
+2. Review and acknowledge the component list reported by Black Duck, if it looks fine.
+
+3. Wait for InfoSec approval of security workflow runs.
+
+4. In the [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
+   update the schedule to associate it with the run ID of the packaging workflow run.
+
+5. Ask for approval of the run by the release leader (Tom Kincaid).
 
 ## Cloudsmith/PyPI/GitHub release process
 
 1. Promote the packages from staging to production Cloudsmith repos:
 
    1. Log into [EDB Lantern Release Promoter](https://lantern.edb.dev/release/foundation/releases).
+
+      Note: to access the promoter page, you need the "promoter" privilege in Lantern.
+      If you don't have such privilege, you will be redirected to the dashboard, and you
+      won't be able to proceed with the next 4 steps in this sub-list.
 
    2. Locate `Barman` in the list of products on the left and click on it.
 
@@ -442,6 +424,9 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    # push the rebased public/master to the public repo
    git push public master
    ```
+
+   Note: the `master` branch is protected and requires and admin or code owner to accept
+   a push.
 
 4. Rebase [barman-internal internal](https://github.com/EnterpriseDB/barman-internal/tree/internal)
    on top of [barman-internal master](https://github.com/EnterpriseDB/barman-internal/tree/master),
@@ -593,7 +578,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    * The PR created by the [Foundation packaging workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml)
      in the [barman-docs.github.io PRs](https://github.com/EnterpriseDB/barman-docs.github.io/pulls).
 
-   Note: as it's a patch release on top of an older minor version, remove the `latest`
+   Note: if it's a patch release on top of an older minor version, remove the `latest`
    redirection to this patch release in the PRs.
 
 2. Once the key people is ok about the changes introduced by both PRs, merge them, so
