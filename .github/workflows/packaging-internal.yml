@@ -131,6 +131,18 @@ jobs:
           packaging-repo: EnterpriseDB/barman-packaging
           packaging-repo-ref: ${{ env.PACKAGING_REF }}
 
+      - name: Get packaging revision from packaging tag, when pruducing release packages
+        if: ${{ inputs.maturity == 'release' }}
+        run: |
+          # When releasing, we need to extract the revision from the tag.
+          # Extract the part after '-' from the tag, as that's the revision.
+          # An example of the packaging tag is: 'release/3.14.0-2'
+          version="${PACKAGING_TAG##*/}"        # In that case, gets '3.14.0-2'
+          revision="${version##*-}"             # In that case, gets '2'
+
+          # Override the revision in the env, when producing release packages.
+          echo "foundation_packaging_revision=$revision" >> "$GITHUB_ENV"
+
       - name: Get Revision
         uses: ./foundation/actions/get/package-revision
 
