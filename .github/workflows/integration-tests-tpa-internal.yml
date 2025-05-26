@@ -1,36 +1,177 @@
-# This is a basic workflow to help you get started with Actions
+---
+name: Integration tests for Barman using TPA
 
-name: CI
+# This workflow runs integration tests for Barman using TPA.
+# It is triggered on a schedule and can also be triggered manually.
+# The idea is to run the integration tests regularly to ensure that everything is
+# working as expected.
 
-# Controls when the workflow will run
 on:
-  # Triggers the workflow on push or pull request events but only for the "internal" branch
-  push:
-    branches: [ "internal" ]
-  pull_request:
-    branches: [ "internal" ]
+  schedule:
+    # Run integration tests every Monday at midnight UTC. That should be enough to catch
+    # any issues.
+    - cron: '0 0 * * 1'
 
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+    inputs:
+      edb-repository:
+        description: Name of the EDB repository to fetch Barman packages from.
+        default: dev
+        required: true
+        type: string
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+      barman-version:
+        description: |
+          Version of Barman to test. It's a string pushed down to the TPA configuration
+          file. If null, fetch the latest version of Barman. As each distro has its own
+          way of handling package versions, you are advised to set this value only if
+          you also selected a specific distro family.
+        default: null
+        required: false
+        type: string
+
+      barman-testing-ref:
+        description: |
+          Git ref to check out in the 'barman-testing' repository, from which we fetch
+          the actions to run the integration tests with TPA.
+        default: master
+        required: true
+        type: string
+
+      distro:
+        description: Distribution family.
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - el
+          - ubuntu
+          - debian
+          - sles
+
+      distro-version:
+        description: Distribution version.
+        required: true
+        default: latest
+        type: choice
+        options:
+          - all
+          - latest
+
+      postgres-flavour:
+        description: Postgres flavour
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - postgresql
+          - pge
+          - epas
+
+      postgres-version:
+        description: Postgres version.
+        required: true
+        default: latest
+        type: choice
+        options:
+          - all
+          - latest
+
+env:
+  # Cloudsmith token from secrets, so we can install packages from the EDB repository.
+  CLOUDSMITH_TOKEN: ${{ secrets.CLOUDSMITH_READ_ALL }}
+
+  # SLES registration token from secrets. This is only required to run the integration
+  # tests with EPAS on SLES. If not set, TPA aborts the deployment in that case.
+  SLES_REG_TOKEN: ${{ secrets.SLES_REG_TOKEN }}
+
+  # GitHub token to access the barman-testing repository.
+  GITHUB_TOKEN: ${{ secrets.GH_SLONIK }}
+
+  # Normalize arguments independent of the event which triggered the workflow.
+  EDB_REPOSITORY: ${{ inputs.edb-repository || 'dev' }}
+  BARMAN_VERSION: ${{ inputs.barman-version || null }}
+  BARMAN_TESTING_REF: ${{ inputs.barman-testing-ref || 'master' }}
+  DISTRO: ${{ inputs.distro || 'all' }}
+  DISTRO_VERSION: ${{ inputs.distro-version || 'latest' }}
+  POSTGRES_FLAVOUR: ${{ inputs.postgres-flavour || 'all' }}
+  POSTGRES_VERSION: ${{ inputs.postgres-version || 'latest' }}
+
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    # The type of runner that the job will run on
+  generate-jobs:
+    name: Generate the matrix of jobs for integration tests
     runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
+    outputs:
+      test-matrix-json: ${{ steps.build-test-matrix.outputs.test-matrix-json }}
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
-
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
-
-      # Runs a set of commands using the runners shell
-      - name: Run a multi-line script
+      - name: Add inputs to the GitHub step summary
         run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
+          # shellcheck disable=SC2129
+          echo '# Input values' >> "$GITHUB_STEP_SUMMARY"
+          echo "edb-repository: ${{ env.EDB_REPOSITORY }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "barman-version: ${{ env.BARMAN_VERSION }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "barman-testing-ref: ${{ env.BARMAN_TESTING_REF }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "distro: ${{ env.DISTRO }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "distro-version: ${{ env.DISTRO_VERSION }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "postgres-flavour: ${{ env.POSTGRES_FLAVOUR }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "postgres-version: ${{ env.POSTGRES_VERSION }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Checkout the barman-testing repository
+        uses: actions/checkout@v4
+        with:
+          repository: EnterpriseDB/barman-testing
+          path: ./barman-testing
+          ref: ${{ env.BARMAN_TESTING_REF }}
+          token: ${{ env.GITHUB_TOKEN }}
+
+      - name: Generate the job matrix based on the arguments
+        id: build-test-matrix
+        uses: ./barman-testing/actions/tpa/build-test-matrix
+        with:
+          distro: ${{ env.DISTRO }}
+          distro-version: ${{ env.DISTRO_VERSION }}
+          postgres-flavour: ${{ env.POSTGRES_FLAVOUR }}
+          postgres-version: ${{ env.POSTGRES_VERSION }}
+
+      - name: Show the job matrix
+        run: |
+          echo 'Printing the job matrix'
+          echo '${{ steps.build-test-matrix.outputs.test-matrix-json }}'
+
+  integration-tests:
+    name: "${{ matrix.name }}"
+    needs: generate-jobs
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.generate-jobs.outputs.test-matrix-json) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the barman-testing repository
+        uses: actions/checkout@v4
+        with:
+          repository: EnterpriseDB/barman-testing
+          path: ./barman-testing
+          ref: ${{ env.BARMAN_TESTING_REF }}
+          token: ${{ env.GITHUB_TOKEN }}
+
+      # Install the latest version of the TPA package from the community360 repository.
+      - name: Set up TPA in the GitHub Actions runner
+        uses: ./barman-testing/actions/tpa/setup
+        with:
+          cloudsmith-token: ${{ env.CLOUDSMITH_TOKEN }}
+          edb-repository: community360
+          tpa-version: null
+
+      - name: Run integration tests with TPA
+        uses: ./barman-testing/actions/tpa/run-test
+        with:
+          cloudsmith-token: ${{ env.CLOUDSMITH_TOKEN }}
+          edb-repository: ${{ env.EDB_REPOSITORY }}
+          barman-version: ${{ env.BARMAN_VERSION }}
+          distro: ${{ matrix.distro }}
+          distro-version: ${{ matrix.distro_version }}
+          postgres-flavour: ${{ matrix.postgres_flavour }}
+          postgres-version: ${{ matrix.postgres_version }}
