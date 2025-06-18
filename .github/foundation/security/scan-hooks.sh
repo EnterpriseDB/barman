@@ -9,6 +9,7 @@ if [ "${FS_SCANNER}" = "blackduck" ]; then
         python -m venv .venv
         # shellcheck disable=SC1091
         source .venv/bin/activate
+        pip install --upgrade pip setuptools
         pip install pipdeptree
         # configure synopsys detect to use the virtualenv
         py_v=$(which python)
