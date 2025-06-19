@@ -343,13 +343,13 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
      cloudsmith ls pkgs enterprisedb/staging_enterprise -q 'name:barman version:3.12.1*'
      ```
 
-     Last but not least, download the following artifacts from the workflow run, as we
-     need to attach them to the GitHub release and push to PyPI later:
+10. Last but not least, download the following artifacts from the workflow run, as we
+    need to attach them to the GitHub release and push to PyPI later:
 
-     * `manual.pdf`.
-     * `dist`.
+      * `manual.pdf`.
+      * `dist`.
 
-     TODO: study writing an automation for this step.
+      TODO: study writing an automation for this step.
 
 ## Pre-release work - InfoSec
 
@@ -514,6 +514,9 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
      * `barman-3.12.1.tar.gz`.
      * `barman-3.12.1.tar.gz.md5`.
      * `barman-3.12.1-py2.py3-none-any.whl`.
+
+   Note: These are the artifacts downloaded from the packaging run explained earlier in
+   "Pre-release work - artifacts" step 10.
 
    * Click on `Publish release` button.
 
