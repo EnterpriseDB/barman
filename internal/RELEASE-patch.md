@@ -481,18 +481,13 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git push public REL_3_12_STABLE
    ```
 
-6. Tag the release branch of the [barman](https://github.com/EnterpriseDB/barman)
-   repo:
+6. Push the tag of the release to the `public` remote at
+   [barman](https://github.com/EnterpriseDB/barman). The tag will have the same hash on
+   the public and internal repositories, so we push the tag created and pushed to the
+   `origin` remote to the `public` remote:
 
    ```bash
-   # checkout and update the release branch, e.g. REL_3_12_STABLE
-   git checkout REL_3_12_STABLE
-   git pull
-
-   # create and push the tag
-   # here we use 3.12.1 as an example
-   git tag -sam 'Release 3.12.1' release/3.12.1
-   git push origin release/3.12.1
+   git push public release/3.12.1
    ```
 
 7. Make the release official in the [barman](https://github.com/EnterpriseDB/barman)
