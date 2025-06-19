@@ -447,39 +447,42 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    Note: the forced-push requires an admin or code owner.
 
 5. Rebase the release branch of the `barman` repo on top of the release branch of the
-   `barman-internal` repo, so the public repo receives the internal repo commits:
+   `barman-internal` repo, so the public repo receives the internal repo commits.
 
-   ```bash
-   # fetch both public and internal (origin) remote
-   git fetch public
-   git fetch origin
+   1. Apply the following steps if the release branch already exists in the public barman
+      repository:
 
-   # create a local branch pointing to the public release branch, e.g. REL_3_12_STABLE
-   git checkout public/REL_3_12_STABLE
-   git checkout -b public-REL_3_12_STABLE
+      ```bash
+      # fetch both public and internal (origin) remote
+      git fetch public
+      git fetch origin
 
-   # rebase on top of (barman-internal) release branch, e.g. REL_3_12_STABLE
-   git rebase origin/REL_3_12_STABLE
+      # create a local branch pointing to the public release branch, e.g. REL_3_12_STABLE
+      git checkout public/REL_3_12_STABLE
+      git checkout -b public-REL_3_12_STABLE
 
-   # push the rebased public release branch, e.g. REL_3_12_STABLE to the public repo
-   git push public REL_3_12_STABLE
-   ```
+      # rebase on top of (barman-internal) release branch, e.g. REL_3_12_STABLE
+      git rebase origin/REL_3_12_STABLE
 
-   Note: if the release branch doesn't exist yet in the public repo, which usually occurs
-   when you are releasing the first patch version of a minor (e.g. 3.12.1), then you can
-   skip the above steps and use the following steps instead:
+      # push the rebased public release branch, e.g. REL_3_12_STABLE to the public repo
+      git push public REL_3_12_STABLE
+      ```
 
-   ```bash
-   # fetch public remote
-   git fetch public
+   2. On the other hand, if the release branch doesn't exist yet in the public repo,
+      which usually occurs when you are releasing the first patch version of a minor
+      (e.g. 3.12.1), then you should instead use the following steps:
 
-   # Checkout the release branch and pull changes
-   git checkout REL_3_12_STABLE
-   git pull
+      ```bash
+      # fetch public remote
+      git fetch public
 
-   # Push the release branch from the internal to the public repo
-   git push public REL_3_12_STABLE
-   ```
+      # Checkout the release branch and pull changes
+      git checkout REL_3_12_STABLE
+      git pull
+
+      # Push the release branch from the internal to the public repo
+      git push public REL_3_12_STABLE
+      ```
 
 6. Push the tag of the release to the `public` remote at
    [barman](https://github.com/EnterpriseDB/barman). The tag will have the same hash on
