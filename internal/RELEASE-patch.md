@@ -97,6 +97,13 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 6. Cherry-pick commits from `master` into the temporary branch:
 
    ```bash
+   # checkout and update the master branch
+   git checkout master
+   git pull
+
+   # checkout back to the temporary branch
+   git checkout cherrypick-commits/3.12.1
+
    # get list of commits present in master but not in the temporary branch,
    # e.g. cherrypick-commits/3.12.1
    git log --format="%h %s" --cherry-pick --oneline --left-only --no-merges origin/master...cherrypick-commits/3.12.1
@@ -163,9 +170,14 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    On the first couple of PRs. Once they approve the PRs, merge only those two PRs for
    now.
 
-8. Cherry-pick the commits related with release notes from the release branch, e.g.
-   `REL_3_12_STABLE` to the `master`. Push that to the corresponding branch in the
-   remote `origin`.
+8. Create a temporary branch, e.g. `sync-release-notes/3.12.1`. Cherry-pick the commits
+   related with release notes from the release branch, e.g. `REL_3_12_STABLE` to the
+   temporary branch (this includes the commits regarding the removal of yaml files and
+   the changes to the `RELNOTES.md` file).
+
+9. Open a PR from `sync-release-notes/3.12.1` to `master`. Ask for approval by the key
+   people (Martín Marqués, Israel Barth, Giulio Calacoci). Once approved, merge it
+   into `master`.
 
 ## Pre-release work - artifacts
 
@@ -353,19 +365,25 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
 ## Pre-release work - InfoSec
 
-1. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
+1. Manually run the [BlackDuck](https://github.com/EnterpriseDB/barman-internal/actions/workflows/blackduck-scan-internal.yml) and [SonarQube](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml) workflows on the release tag, e.g. `release/3.12.1`.
+
+   Note: Remember to select `Intelligent` in `BlackDuck Scan mode` when running the
+   BlackDuck workflow, so that it appears in the Lantern for the following step.
+
+2. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
    Add the tag:
 
    * `git Tag`: with the release branch tag, e.g. `release/3.12.1`.
+   * `Blackduck Project Version`: `release/3.12.1`
 
-2. Review and acknowledge the component list reported by Black Duck, if it looks fine.
+3. Review and acknowledge the component list reported by Black Duck, if it looks fine.
 
-3. Wait for InfoSec approval of security workflow runs.
+4. Wait for InfoSec approval of security workflow runs.
 
-4. In the [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
+5. In the [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
    update the schedule to associate it with the run ID of the packaging workflow run.
 
-5. Ask for approval of the run by the release leader (Tom Kincaid).
+6. Ask for approval of the run by the release leader (Tom Kincaid).
 
 ## Cloudsmith/PyPI/GitHub release process
 
