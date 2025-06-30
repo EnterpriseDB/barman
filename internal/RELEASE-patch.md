@@ -4,6 +4,12 @@
 
 This document describes the release process for patch releases of Barman.
 
+This document assumes you have the `origin` remote pointing to the
+[barman-internal](https://github.com/EnterpriseDB/barman-internal) repository, and a
+`public` remote pointing to [barman](https://github.com/EnterpriseDB/barman). The code
+examples will use `origin` and `public` when needed to distinguish between pulls and
+pushes to one repository or the other.
+
 Assuming you want to release Barman on a date `T`, this is the timeline of the process,
 using number of days relative to `T`:
 
