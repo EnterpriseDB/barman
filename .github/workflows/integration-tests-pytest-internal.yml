@@ -1,19 +1,255 @@
 name: Integration tests for Barman using pytest
 
+# This workflow runs integration tests for Barman using pytest.
+# It is triggered on a schedule and can also be triggered manually.
+# The idea is to run the integration tests regularly to ensure that everything is
+# working as expected.
+
 on:
+  schedule:
+    # Run integration tests every Monday at midnight UTC. That should be enough to catch
+    # any issues.
+    - cron: '0 0 * * 1'
+
   workflow_dispatch:
+    inputs:
+      barman-testing-ref:
+        description: |
+          Git ref to check out in the 'barman-testing' repository, from which we fetch
+          the actions to run the integration tests with pytest.
+        default: master
+        required: true
+        type: string
+
+      parallel-execution:
+        description: |
+          Whether to run the integration tests in parallel. This is useful for speeding
+          up the workflow, at the cost less useful console output from pytest.
+        default: true
+        required: true
+        type: boolean
+
+      distro:
+        description: The distribution and verion to test against.
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - debian:11
+          - debian:12
+          - el:8
+          - el:9
+          - sles:15.6
+          - ubuntu:22.04
+          - ubuntu:24.04
+
+      postgres-flavour:
+        description: Postgres flavour to test against.
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - epas
+          - pg
+          - pge
+
+      postgres-version:
+        description: Postgres version to test against.
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - '13'
+          - '14'
+          - '15'
+          - '16'
+          - '17'
+
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - labeled
+
+env:
+  # The GitHub username to use for pulling the images from the GitHub Container
+  # Registry, and for checking out the barman-testing repository.
+  GITHUB_USERNAME: 'edb-slonik'
+  GITHUB_TOKEN: ${{ secrets.GH_SLONIK }}
+
+  # Normalize arguments independent of the event which triggered the workflow.
+  BARMAN_INTERNAL_REF: ${{ github.ref }}
+  BARMAN_TESTING_REF: ${{ inputs.barman-testing-ref || 'master' }}
+  PARALLEL_EXECUTION: true
+  DISTRO: ${{ inputs.distro || 'all' }}
+  POSTGRES_FLAVOUR: ${{ inputs.postgres-flavour || 'all' }}
+  POSTGRES_VERSION: ${{ inputs.postgres-version || 'all' }}
 
 jobs:
-  build:
+  summarize-run-configuration:
+    name: Summarize Run Configuration
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Run a one-line script
-        run: echo Hello, world!
-
-      - name: Run a multi-line script
+      - name: Add configuration to job summary
         run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
+          # shellcheck disable=SC2129
+          echo "### Barman Integration Test Configuration" >> "${GITHUB_STEP_SUMMARY}"
+          echo "" >> "${GITHUB_STEP_SUMMARY}"
+          echo "| Parameter | Value |" >> "${GITHUB_STEP_SUMMARY}"
+          echo "|---|---|" >> "${GITHUB_STEP_SUMMARY}"
+          echo "| **Barman Code Ref** | \`${{ env.BARMAN_INTERNAL_REF }}\` |" >> "${GITHUB_STEP_SUMMARY}"
+          echo "| **Testing Code Ref** | \`${{ env.BARMAN_TESTING_REF }}\` |" >> "${GITHUB_STEP_SUMMARY}"
+          echo "| **Parallel Execution** | \`${{ env.PARALLEL_EXECUTION }}\` |" >> "${GITHUB_STEP_SUMMARY}"
+          echo "| **Distribution(s)** | \`${{ env.DISTRO }}\` |" >> "${GITHUB_STEP_SUMMARY}"
+          echo "| **Postgres Flavor(s)** | \`${{ env.POSTGRES_FLAVOUR }}\` |" >> "${GITHUB_STEP_SUMMARY}"
+          echo "| **Postgres Version(s)** | \`${{ env.POSTGRES_VERSION }}\` |" >> "${GITHUB_STEP_SUMMARY}"
+
+  build-wheel:
+    name: Build Barman wheel
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-integration-tests')
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          ref: "${{ env.BARMAN_INTERNAL_REF }}"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install or upgrade build dependencies
+        run: |
+          pip install --upgrade pip setuptools wheel build
+
+      - name: Build Barman wheel
+        run: |
+          python -m build --wheel --outdir dist
+
+      - name: Upload Barman wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: barman-wheel
+          path: dist/barman-*.whl
+
+  generate-jobs:
+    name: Generate the matrix of jobs for integration tests
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-integration-tests')
+
+    outputs:
+      distro: "${{ steps.build-test-matrix.outputs.distro }}"
+      postgres-flavour: "${{ steps.build-test-matrix.outputs.postgres-flavour }}"
+      postgres-version: "${{ steps.build-test-matrix.outputs.postgres-version }}"
+
+    steps:
+      - name: Generate jobs
+        id: build-test-matrix
+        run: |
+          set -exu
+
+          if [[ "${{ env.DISTRO }}" == "all" ]]; then
+              echo "distro=['debian:11', 'debian:12', 'el:8', 'el:9', 'sles:15.6', 'ubuntu:22.04', 'ubuntu:24.04']" >> "${GITHUB_OUTPUT}"
+          else
+              echo "distro=['${{ env.DISTRO }}']" >> "${GITHUB_OUTPUT}"
+          fi
+
+          if [[ "${{ env.POSTGRES_FLAVOUR }}" == "all" ]]; then
+              echo "postgres-flavour=['epas', 'pg', 'pge']" >> "${GITHUB_OUTPUT}"
+          else
+              echo "postgres-flavour=['${{ env.POSTGRES_FLAVOUR }}']" >> "${GITHUB_OUTPUT}"
+          fi
+
+          if [[ "${{ env.POSTGRES_VERSION }}" == "all" ]]; then
+              echo "postgres-version=['13', '14', '15', '16', '17']" >> "${GITHUB_OUTPUT}"
+          else
+              echo "postgres-version=['${{ env.POSTGRES_VERSION }}']" >> "${GITHUB_OUTPUT}"
+          fi
+
+  integration-tests:
+    name: "Run integration tests for Barman on ${{ matrix.distro }} with ${{ matrix.postgres-flavour }} ${{ matrix.postgres-version }}"
+
+    needs:
+      - build-wheel
+      - generate-jobs
+
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        distro: "${{ fromJson(needs.generate-jobs.outputs.distro) }}"
+        postgres-flavour: "${{ fromJson(needs.generate-jobs.outputs.postgres-flavour) }}"
+        postgres-version: "${{ fromJson(needs.generate-jobs.outputs.postgres-version) }}"
+
+        exclude:
+          # None of the flavours of Postgres 13 are available for Ubuntu 24.04
+          - distro: ubuntu:24.04
+            postgres-version: 13
+
+    steps:
+      - name: Checkout the barman-testing repository
+        uses: actions/checkout@v4
+        with:
+          repository: EnterpriseDB/barman-testing
+          path: ./barman-testing
+          ref: ${{ env.BARMAN_TESTING_REF }}
+          token: ${{ env.GITHUB_TOKEN }}
+
+      # We put the Barman wheel into the barman-testing repository so that we can use it
+      # in the pytest action. We avoid putting it outside of the barman-testing because
+      # that causes pytest to fail by not finding our custom options in conftest.py.
+      - name: Download Barman wheel
+        uses: actions/download-artifact@v4
+        with:
+          name: barman-wheel
+          path: ./barman-testing/actions/pytest/barman-wheel
+
+      - name: Get path to Barman wheel
+        id: get-barman-wheel-path
+        run: |
+          set -exu
+
+          # Find the Barman wheel file in the dist directory
+          BARMAN_WHEEL=$(ls ./barman-testing/actions/pytest/barman-wheel/barman-*.whl)
+          BARMAN_WHELL_FULL_PATH=$(realpath "$BARMAN_WHEEL")
+          echo "barman-wheel=${BARMAN_WHELL_FULL_PATH}" >> "${GITHUB_OUTPUT}"
+
+      - name: Get distro and distro version
+        id: parse-matrix
+        run: |
+          set -exu
+
+          # Extract the full name of the distribution and version from the matrix variable
+          DISTRO=$(echo "${{ matrix.distro }}" | cut -d: -f1)
+          DISTRO_VERSION=$(echo "${{ matrix.distro }}" | cut -d: -f2)
+
+          # Set the output variables
+          echo "distro=${DISTRO}" >> "${GITHUB_OUTPUT}"
+          echo "distro-version=${DISTRO_VERSION}" >> "${GITHUB_OUTPUT}"
+
+      - name: Override the default value of PARALLEL_EXECUTION, if a manual dispatch
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -exu
+
+          echo "PARALLEL_EXECUTION=${{ inputs.parallel-execution }}" >> "${GITHUB_ENV}"
+
+      - name: Run integration tests with pytest
+        uses: ./barman-testing/actions/pytest
+        with:
+          github-username: "${{ env.GITHUB_USERNAME }}"
+          github-token: "${{ env.GITHUB_TOKEN }}"
+          parallel-execution: "${{ env.PARALLEL_EXECUTION }}"
+          barman-wheel: "${{ steps.get-barman-wheel-path.outputs.barman-wheel }}"
+          distro: "${{ steps.parse-matrix.outputs.distro }}"
+          distro-version: "${{ steps.parse-matrix.outputs.distro-version }}"
+          postgres-flavour: "${{ matrix.postgres-flavour }}"
+          postgres-version: "${{ matrix.postgres-version }}"
