@@ -4,6 +4,12 @@
 
 This document describes the release process for major and minor releases of Barman.
 
+This document assumes you have the `origin` remote pointing to the
+[barman-internal](https://github.com/EnterpriseDB/barman-internal) repository, and a
+`public` remote pointing to [barman](https://github.com/EnterpriseDB/barman). The code
+examples will use `origin` and `public` when needed to distinguish between pulls and
+pushes to one repository or the other.
+
 Assuming you want to release Barman on a date `T`, this is the timeline of the process,
 using number of days relative to `T`:
 
@@ -297,8 +303,8 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
       cloudsmith ls pkgs enterprisedb/staging_enterprise -q 'name:barman version:3.12.0*'
       ```
 
-      Last but not least, download the following artifacts from the workflow run, as we
-      need to attach them to the GitHub release and push to PyPI later:
+11. Last but not least, download the following artifacts from the workflow run, as we
+    need to attach them to the GitHub release and push to PyPI later:
 
       * `manual.pdf`.
       * `dist`.
@@ -307,20 +313,27 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
 ## Pre-release work - InfoSec
 
-1. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
+1. Manually run the [BlackDuck](https://github.com/EnterpriseDB/barman-internal/actions/workflows/blackduck-scan-internal.yml)
+and [SonarQube](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml)
+workflows on the release tag, e.g. `release/3.12.1`.
+
+   Note: Remember to select `Intelligent` in `BlackDuck Scan mode` when running the
+   BlackDuck workflow, so that it appears in the Lantern for the following step.
+
+2. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
    Add the tag:
 
    * `git Tag`: with the [barman-internal master](https://github.com/EnterpriseDB/barman-internal)
      tag, e.g. `release/3.12.0`.
 
-2. Review and acknowledge the component list reported by Black Duck, if it looks fine.
+3. Review and acknowledge the component list reported by Black Duck, if it looks fine.
 
-3. Wait for InfoSec approval of security workflow runs.
+4. Wait for InfoSec approval of security workflow runs.
 
-4. In the [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
+5. In the [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
    update the schedule to associate it with the run ID of the packaging workflow run.
 
-5. Ask for approval of the run by the release leader (Tom Kincaid).
+6. Ask for approval of the run by the release leader (Tom Kincaid).
 
 ## Cloudsmith/PyPI/GitHub release process
 
@@ -401,8 +414,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
    Note: the forced-push requires an admin or code owner.
 
-5. Tag the `master` branch of the [barman](https://github.com/EnterpriseDB/barman)
-   repo:
+5. Push the tag to the `master` branch of the `public` remote:
 
    ```bash
    # checkout and update the master branch
@@ -411,8 +423,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
    # create and push the tag
    # here we use 3.12.0 as an example
-   git tag -sam 'Release 3.12.0' release/3.12.0
-   git push origin release/3.12.0
+   git push public release/3.12.0
    ```
 
 6. Make the release official in the [barman](https://github.com/EnterpriseDB/barman)
@@ -434,6 +445,9 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
      * `barman-3.12.0.tar.gz`.
      * `barman-3.12.0.tar.gz.md5`.
      * `barman-3.12.0-py2.py3-none-any.whl`.
+
+   Note: These are the artifacts downloaded from the packaging run explained earlier in
+   "Pre-release work - artifacts" step 11.
 
    * Click on `Publish release` button.
 
