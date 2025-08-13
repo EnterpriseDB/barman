@@ -1,0 +1,92 @@
+# Deprecation tracker for Barman
+# Each entry documents a feature, option, or code path that is deprecated
+# and scheduled for removal in the next major release.
+---
+next_major: &NEXT_MAJOR 4.0.0
+items:
+  - id: recover_command
+    deprecated_in: 3.12.0
+    remove_in: *NEXT_MAJOR
+    description: >
+      The `barman recover` command was renamed to `barman restore` for clarity. The old
+      command is deprecated and should be removed in the next major release.
+    related_files:
+      - barman/cli.py
+
+  - id: local_and_recovery_staging_path
+    deprecated_in: 3.15.0
+    remove_in: *NEXT_MAJOR
+    description: >
+      The `local_staging_path` and `recovery_staging_path` configuration options are
+      eprecated in favor of `staging_path` and `staging_location` for better clarity and
+      flexibility.
+    related_files:
+      - barman/cli.py
+      - barman/config.py
+      - barman/recovery_executor.py
+
+  - id: tags_option_in_cloud_commands
+    deprecated_in: 3.15.0
+    remove_in: *NEXT_MAJOR
+    description: >
+      The `--tags` CLI option in `barman-cloud-backup` and `barman-cloud-wal-archive` is
+      replaced with multiple `--tag` flags. Old space-separated format is deprecated.
+    related_files:
+      - barman/clients/cloud_backup.py
+      - barman/clients/cloud_walarchive.py
+
+  - id: aws_profile_option_snapshot_recovery_zone_option
+    deprecated_in: 3.7.0
+    remove_in: *NEXT_MAJOR
+    description: >
+      The `--profile` CLI option in `barman-cloud-*` scripts is renamed `--aws-profile`.
+      Old name is deprecated.
+    related_files:
+      - barman/clients/cloud_cli.py
+
+  - id: snapshot_options
+    deprecated_in: 3.6.0
+    remove_in: *NEXT_MAJOR
+    description: >
+      The `--snapshot-recovery-zone` CLI option is renamed `--gcp-zone` for consistency.
+      Old name is deprecated. The `snapshot_zone` configuration option and
+      `--snapshot-zone` CLI argument are renamed to `gcp_zone` and `--gcp-zone`.
+      The `snapshot_gcp_project` configuration option and `--snapshot-gcp-project` CLI
+      argument are renamed to `gcp_project` and `--gcp-project`.
+    related_files:
+      - barman/cli.py
+      - barman/config.py
+      - barman/clients/cloud_backup.py
+      - barman/clients/cloud_restore.py
+
+  - id: archiver_off_backcompat
+    deprecated_in: 2.0.0
+    remove_in: *NEXT_MAJOR
+    description: >
+      Backwards compatibility code forcing `archiver=on` when both `archiver` and
+      `streaming_archiver` are set to `off`. Warns users to explicitly set the value.
+    related_files:
+      - barman/server.py
+    notes: >
+      Search for ARCHIVER_OFF_BACKCOMPATIBILITY in the code when removing.
+
+  - id: compression_in_barman_wal_restore
+    deprecated_in: 3.12.0
+    remove_in: *NEXT_MAJOR
+    description: >
+      The compression flags (`--bzip2`, `--gzip`) from `barman-wal-restore` are
+      deprecated and should be removed in the next major release.
+    related_files:
+      - barman/walrestore.py
+
+  - id: pygzip_and_pybzip2_deprecated
+    deprecated_in: 3.16.0
+    remove_in: next_major
+    description: >
+      The `pygzip` and `pybzip2` compression methods are deprecated in favor of the
+      standard library `gzip` and `bz2` modules as they now share the same
+      implementation.
+    related_files:
+      - barman/compression.py
+    notes: >
+      Also remember to remove the options from all the config files.

@@ -1,0 +1,50 @@
+# Backwards compatibility shims tracker for Barman
+# Each entry documents temporary compatibility code that can be removed
+# in the next major release to simplify the codebase.
+---
+next_major: &NEXT_MAJOR 4.0.0
+items:
+  - id: backup_info_relocation
+    introduced_in: 3.13.2
+    remove_in: *NEXT_MAJOR
+    description: >
+      In Barman 3.13.2, we moved the `backup_info` file from the backup directory
+      to the dedicated `meta` directory. For backward compatibility, we implemented
+      code to also read from the old location if the file is not found in the new one.
+      This logic needs to be reviewed and removed in the next major release.
+    related_files:
+      - barman/infofile.py
+
+  - id: rsync_ignore_missing_args
+    introduced_in: unknown
+    remove_in: when_rsync_3_1_is_widespread
+    description: >
+      Wrapper method `_rsync_ignore_vanished_files` to handle missing arguments
+      until `--ignore-missing-args` is reliably available in rsync 3.1 or newer.
+    related_files:
+      - barman/backup.py
+    related_methods:
+      - _rsync_ignore_vanished_files
+
+  - id: xlog_db_rename
+    introduced_in: 3.13.0
+    remove_in: *NEXT_MAJOR
+    description: >
+      The xlogdb file was renamed in Barman 3.13.0. For backward compatibility, we
+      implemented code to automatically rename the old file to the new name if found.
+      This code can be removed in the next major release.
+    related_files:
+      - barman/server.py
+
+  - id: annotations_relocation
+    introduced_in: 3.13.3
+    remove_in: *NEXT_MAJOR
+    description: >
+      We moved annotation files from the backup directory to the dedicated `meta`
+      directory. For backward compatibility, we implemented code to automatically
+      relocate old annotation files if found. This code can be removed in the next
+      major release.
+    related_files:
+      - barman/annotations.py
+    related_methods:
+      - _check_and_relocate_old_annotation
