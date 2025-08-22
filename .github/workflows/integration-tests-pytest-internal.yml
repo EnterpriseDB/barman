@@ -67,6 +67,7 @@ on:
           - '15'
           - '16'
           - '17'
+          - '18'
 
       postgres-encryption-mode:
         description: Postgres encryption mode to test against.
@@ -180,7 +181,7 @@ jobs:
           fi
 
           if [[ "${{ env.POSTGRES_VERSION }}" == "all" ]]; then
-              echo "postgres-version=['13', '14', '15', '16', '17']" >> "${GITHUB_OUTPUT}"
+              echo "postgres-version=['13', '14', '15', '16', '17', '18']" >> "${GITHUB_OUTPUT}"
           else
               echo "postgres-version=['${{ env.POSTGRES_VERSION }}']" >> "${GITHUB_OUTPUT}"
           fi
@@ -213,6 +214,10 @@ jobs:
           # None of the flavours of Postgres 13 are available for Ubuntu 24.04
           - distro: ubuntu:24.04
             postgres-version: 13
+
+          # None of the flavours of Postgres 18 are available for debian 11
+          - distro: debian:11
+            postgres-version: 18
 
           # TDE is not available on PostgreSQL
           - postgres-flavour: pg
