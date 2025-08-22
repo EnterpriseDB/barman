@@ -68,6 +68,16 @@ on:
           - '16'
           - '17'
 
+      postgres-encryption-mode:
+        description: Postgres encryption mode to test against.
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - plain
+          - tde
+
   pull_request:
     types:
       - opened
@@ -87,6 +97,7 @@ env:
   DISTRO: ${{ inputs.distro || 'all' }}
   POSTGRES_FLAVOUR: ${{ inputs.postgres-flavour || 'all' }}
   POSTGRES_VERSION: ${{ inputs.postgres-version || 'all' }}
+  POSTGRES_ENCRYPTION_MODE: ${{ inputs.postgres-encryption-mode || 'all' }}
 
 jobs:
   summarize-run-configuration:
@@ -107,6 +118,7 @@ jobs:
           echo "| **Distribution(s)** | \`${{ env.DISTRO }}\` |" >> "${GITHUB_STEP_SUMMARY}"
           echo "| **Postgres Flavor(s)** | \`${{ env.POSTGRES_FLAVOUR }}\` |" >> "${GITHUB_STEP_SUMMARY}"
           echo "| **Postgres Version(s)** | \`${{ env.POSTGRES_VERSION }}\` |" >> "${GITHUB_STEP_SUMMARY}"
+          echo "| **Postgres Encryption Mode(s)** | \`${{ env.POSTGRES_ENCRYPTION_MODE }}\` |" >> "${GITHUB_STEP_SUMMARY}"
 
   build-wheel:
     name: Build Barman wheel
@@ -147,6 +159,7 @@ jobs:
       distro: "${{ steps.build-test-matrix.outputs.distro }}"
       postgres-flavour: "${{ steps.build-test-matrix.outputs.postgres-flavour }}"
       postgres-version: "${{ steps.build-test-matrix.outputs.postgres-version }}"
+      postgres-encryption-mode: "${{ steps.build-test-matrix.outputs.postgres-encryption-mode }}"
 
     steps:
       - name: Generate jobs
@@ -172,8 +185,14 @@ jobs:
               echo "postgres-version=['${{ env.POSTGRES_VERSION }}']" >> "${GITHUB_OUTPUT}"
           fi
 
+          if [[ "${{ env.POSTGRES_ENCRYPTION_MODE }}" == "all" ]]; then
+              echo "postgres-encryption-mode=['plain', 'tde']" >> "${GITHUB_OUTPUT}"
+          else
+              echo "postgres-encryption-mode=['${{ env.POSTGRES_ENCRYPTION_MODE }}']" >> "${GITHUB_OUTPUT}"
+          fi
+
   integration-tests:
-    name: "Run integration tests for Barman on ${{ matrix.distro }} with ${{ matrix.postgres-flavour }} ${{ matrix.postgres-version }}"
+    name: "Run integration tests for Barman on ${{ matrix.distro }} with ${{ matrix.postgres-flavour }} ${{ matrix.postgres-version }} in ${{ matrix.postgres-encryption-mode }} mode"
 
     needs:
       - build-wheel
@@ -188,11 +207,23 @@ jobs:
         distro: "${{ fromJson(needs.generate-jobs.outputs.distro) }}"
         postgres-flavour: "${{ fromJson(needs.generate-jobs.outputs.postgres-flavour) }}"
         postgres-version: "${{ fromJson(needs.generate-jobs.outputs.postgres-version) }}"
+        postgres-encryption-mode: "${{ fromJson(needs.generate-jobs.outputs.postgres-encryption-mode) }}"
 
         exclude:
           # None of the flavours of Postgres 13 are available for Ubuntu 24.04
           - distro: ubuntu:24.04
             postgres-version: 13
+
+          # TDE is not available on PostgreSQL
+          - postgres-flavour: pg
+            postgres-encryption-mode: tde
+
+          # TDE is only available for EPAS/PGE 15 or newer
+          - postgres-version: 13
+            postgres-encryption-mode: tde
+
+          - postgres-version: 14
+            postgres-encryption-mode: tde
 
     steps:
       - name: Checkout the barman-testing repository
@@ -253,3 +284,4 @@ jobs:
           distro-version: "${{ steps.parse-matrix.outputs.distro-version }}"
           postgres-flavour: "${{ matrix.postgres-flavour }}"
           postgres-version: "${{ matrix.postgres-version }}"
+          postgres-encryption-mode: "${{ matrix.postgres-encryption-mode }}"
