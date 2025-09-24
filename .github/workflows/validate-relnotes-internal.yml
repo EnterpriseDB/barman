@@ -25,6 +25,7 @@ env:
   SOURCE_REPO_PATH: source_repo
   RELNOTES_DIRECTORY: ${{ vars.RELNOTES_DIRECTORY }}
   GITHUB_TOKEN: ${{ secrets.GH_SLONIK }}
+  PR_BRANCH: ${{ github.head_ref }}
 
 jobs:
   validate-release-notes:
@@ -52,6 +53,7 @@ jobs:
         id: validate-relnotes
         run: |
           import os
+          import re
           import subprocess
 
           import yaml
@@ -59,6 +61,24 @@ jobs:
           from relnotes.base import RelNote
 
           relnotes_directory = os.environ["RELNOTES_DIRECTORY"]
+
+          # Check if this is a release PR by branch name
+          pr_branch = os.environ.get("PR_BRANCH", "")
+          is_merged_release_notes = (
+              re.match(r"^release_notes/\d+\.\d+\.\d+", pr_branch) is not None
+          )
+
+          # For release PRs, skip validation and exit early with success code
+          if is_merged_release_notes:
+              comments = []
+              comments.append("✅ This PR is merging release notes!")
+              exit_code = 0
+
+              with open(os.environ["GITHUB_OUTPUT"], "a") as fd:
+                  comments = '\n\n'.join(comments).replace("\n", r"\n")
+                  fd.write(f"comments={comments}\n")
+                  fd.write(f"exit_code={exit_code}\n")
+              exit(0)
 
           # Get list of files which were added or modified by this PR.
           file_list = subprocess.check_output(
