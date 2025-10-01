@@ -1,6 +1,7 @@
+---
 ###
 # Foundation-security BlackDuck workflow
-# version: 2.1
+# version: 2.4
 ###
 name: Foundation-Security/Black Duck Scan
 
@@ -17,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       scan-mode:
-        description: "BlackDuck Scan mode"
+        description: "Black Duck Scan mode"
         required: true
         type: choice
         options:
@@ -31,10 +32,13 @@ on:
 
 jobs:
   Blackduck-Scan:
-    runs-on: ubuntu-22.04
+    name: BlackDuck Scan Job
+    if: ${{ github.actor != 'dependabot[bot]' }}
     permissions:
       id-token: write
       contents: read
+    runs-on: ubuntu-22.04
+
     steps:
       - name: Checkout source repository for dispatch runs
         id: checkout-source-dispatch
@@ -91,7 +95,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ${{ github.repository }}
-          ref: internal
+          ref: ${{ github.ref }}
           path: internal-source
           token: ${{ secrets.GH_SLONIK }}
 
@@ -117,7 +121,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: EnterpriseDB/foundation-security
-          ref: v2
+          ref: stable
+          lfs: true
           path: foundation-security
           token: ${{secrets.GH_SLONIK}}
 
@@ -126,7 +131,6 @@ jobs:
         uses: ./foundation-security/actions/blackduck
         with:
           github-token: ${{ secrets.GH_SLONIK }}
-          cloudsmith-token: ${{ secrets.CLOUDSMITH_READ_ALL }}
           commit-hash: ${{ env.sha_short }}
           git-tag: ${{ github.tag }}
           blackduck-url: ${{ vars.BD_URL }}
