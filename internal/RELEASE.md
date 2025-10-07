@@ -323,8 +323,9 @@ workflows on the release tag, e.g. `release/3.12.1`.
 2. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
    Add the tag:
 
-   * `git Tag`: with the [barman-internal master](https://github.com/EnterpriseDB/barman-internal)
+   * `git Tag of Source Code`: with the [barman-internal master](https://github.com/EnterpriseDB/barman-internal)
      tag, e.g. `release/3.12.0`.
+   * `git Tag of Packaging Workflow`: with the [barman-internal internal](https://github.com/EnterpriseDB/barman-internal) tag, e.g. `release-internal/3.12.0`.
 
 3. Review and acknowledge the component list reported by Black Duck, if it looks fine.
 

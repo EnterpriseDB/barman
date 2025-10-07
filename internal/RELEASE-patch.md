@@ -379,8 +379,8 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 2. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
    Add the tag:
 
-   * `git Tag`: with the release branch tag, e.g. `release/3.12.1`.
-   * `Blackduck Project Version`: `release/3.12.1`
+   * `git Tag of Source Code`: with the release branch tag, e.g. `release/3.12.1`.
+   * `git Tag of Packaging Workflow`: with the [barman-internal internal](https://github.com/EnterpriseDB/barman-internal) tag, e.g. `release-internal/3.12.1`.
 
 3. Review and acknowledge the component list reported by Black Duck, if it looks fine.
 
