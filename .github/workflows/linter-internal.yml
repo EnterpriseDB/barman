@@ -169,7 +169,9 @@ jobs:
 
             if ticket_number:
               # Check the PR description for ticket reference
-              if not re.search(rf"^References: BAR-{ticket_number}(?=\.|\s+|$)", pr_description, re.IGNORECASE | re.MULTILINE):
+              if pr_description is None:
+                errors.append('PR description is empty!')
+              elif not re.search(rf"^References: BAR-{ticket_number}(?=\.|\s+|$)", pr_description, re.IGNORECASE | re.MULTILINE):
                 errors.append(f'PR description does not reference BAR-{ticket_number}')
 
               # Check PR commit messages for the ticket reference
