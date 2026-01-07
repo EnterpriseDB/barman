@@ -48,6 +48,8 @@ handle the release in each piece that is involved:
 * [Documentation release process](#documentation-release-process): steps to be conducted
   on `T`. Covers how to update and release a new version of the Barman documentation on
   the Barman website.
+* [BlackDuck release process](#blackduck-release-process): steps to be conducted on `T`.
+  Covers the version management in BlackDuck.
 * [Jira release process](#jira-release-process): steps to be conducted on `T`. Covers
   the release in Jira, which makes sure our project management tool is aligned with what
   is available to users.
@@ -515,6 +517,13 @@ workflows on the release tag, e.g. `release/3.12.1`.
 
 2. Once the key people is ok about the changes introduced by both PRs, merge them, so
    the changes become available to the public.
+
+## BlackDuck release process
+
+1. Open the `barman-internal` project in BlackDuck
+2. Delete the version related with the internal tag, e.g. `release-internal/3.12.0`.
+   This tag is used only for being able to track the release in Lantern.
+3. Convert the public tag, e.g. `release/3.12.0`, as an LTS version.
 
 ## Jira release process
 
