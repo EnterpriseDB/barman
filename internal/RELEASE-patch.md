@@ -403,7 +403,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
       If you don't have such privilege, you will be redirected to the dashboard, and you
       won't be able to proceed with the next 4 steps in this sub-list.
 
-   2. Locate `Barman` in the list of products on the left and click on it.
+   2. Locate `barman-internal` in the list of products on the left and click on it.
 
    3. At the top of the page a list of recent workflow runs should be visible. The left
       column should show the git tag with the version number for this release. Follow
