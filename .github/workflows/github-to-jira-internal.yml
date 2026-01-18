@@ -1,13 +1,22 @@
 name: Automation for GitHub -> Jira (internal)
 
 on:
-  push:
-    branches:
-      - "dev/*"
+  create:
 
 jobs:
-  test:
+  # When a branch which name starts with 'dev/bar-*' is created in GitHub, send a
+  # webhook to Jira to move the status of the corresponding ticket to 'In Progress'.
+  on-github-branch-create-move-jira-ticket:
     runs-on: ubuntu-latest
-
+    if: github.event_name == 'create' && github.event.ref_type == 'branch' && startsWith(github.event.ref, 'dev/bar-')
     steps:
-      - uses: actions/checkout@v4
+      - name: Send webhook to Jira
+        run: |
+          curl -X POST "${WEBHOOK_URL}" \
+            -H "Content-Type: application/json" \
+            -H "X-Automation-Webhook-Token: ${WEBHOOK_SECRET}" \
+            -d "${WEBHOOK_PAYLOAD}"
+        env:
+          WEBHOOK_URL: ${{ secrets.JIRA_BRANCH_CREATED_WEBHOOK_URL }}
+          WEBHOOK_SECRET: ${{ secrets.JIRA_BRANCH_CREATED_WEBHOOK_SECRET }}
+          WEBHOOK_PAYLOAD: ${{ toJSON(github.event) }}
