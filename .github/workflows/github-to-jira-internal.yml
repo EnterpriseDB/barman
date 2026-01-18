@@ -1,0 +1,13 @@
+name: Automation for GitHub -> Jira (internal)
+
+on:
+  push:
+    branches:
+      - "dev/*"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
