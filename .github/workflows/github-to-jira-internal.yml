@@ -8,6 +8,7 @@ on:
       - opened  # If a PR was already opened in "ready for review" state
       - ready_for_review  # If a draft PR was marked as "ready for review"
       - review_requested  # If a review was requested again on a PR
+      - closed  # If a PR was closed/merged
 
   pull_request_review:
     types:
@@ -35,7 +36,7 @@ jobs:
   # to move the status of the corresponding ticket to 'Ready for Review'.
   on-github-pr-ready-for-review-move-jira-ticket:
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'dev/bar-') && github.event.pull_request.draft == false
+    if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'dev/bar-') && github.event.action != 'closed' && github.event.pull_request.draft == false
     steps:
       - name: Send webhook to Jira
         run: |
@@ -64,4 +65,21 @@ jobs:
         env:
           WEBHOOK_URL: ${{ secrets.JIRA_PR_REVIEW_REQUEST_CHANGES_WEBHOOK_URL }}
           WEBHOOK_SECRET: ${{ secrets.JIRA_PR_REVIEW_REQUEST_CHANGES_WEBHOOK_SECRET }}
+          WEBHOOK_PAYLOAD: ${{ toJSON(github.event) }}
+
+  # When a PR from a dev branch is merged in GitHub, send a webhook to Jira
+  # to move the status of the corresponding ticket to 'Ready for Release'.
+  on-github-pr-merge-move-jira-ticket:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'dev/bar-') && github.event.action == 'closed' && github.event.pull_request.merged == true
+    steps:
+      - name: Send webhook to Jira
+        run: |
+          curl -X POST "${WEBHOOK_URL}" \
+            -H "Content-Type: application/json" \
+            -H "X-Automation-Webhook-Token: ${WEBHOOK_SECRET}" \
+            -d "${WEBHOOK_PAYLOAD}"
+        env:
+          WEBHOOK_URL: ${{ secrets.JIRA_PR_MERGED_WEBHOOK_URL }}
+          WEBHOOK_SECRET: ${{ secrets.JIRA_PR_MERGED_WEBHOOK_SECRET }}
           WEBHOOK_PAYLOAD: ${{ toJSON(github.event) }}
