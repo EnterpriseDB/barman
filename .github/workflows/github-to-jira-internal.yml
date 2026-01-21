@@ -36,6 +36,9 @@ jobs:
   # to move the status of the corresponding ticket to 'Ready for Review'.
   on-github-pr-ready-for-review-move-jira-ticket:
     runs-on: ubuntu-latest
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-ready-for-review
+      cancel-in-progress: false
     if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'dev/bar-') && github.event.action != 'closed' && github.event.pull_request.draft == false
     steps:
       - name: Send webhook to Jira
