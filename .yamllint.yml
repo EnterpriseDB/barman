@@ -4,6 +4,7 @@ rules:
   # comments should visibly make sense
   comments:
     level: error
+    min-spaces-from-content: 1
   comments-indentation:
     level: error
   # 88 chars should be enough, but don't fail if a line is longer
