@@ -3,3 +3,12 @@
 # https://github.com/zricethezav/gitleaks/blob/master/config/gitleaks.toml
 useDefault = true
 
+[allowlist]
+# Ignore test files
+paths = [
+'''tests/.*''' 
+]
+# Ignore false positive on the 'fail_if_exists' flag
+regexes = [
+    '''fail_if_exists=True'''
+]
