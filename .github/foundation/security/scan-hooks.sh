@@ -9,7 +9,10 @@ if [ "${FS_SCANNER}" = "blackduck" ]; then
         python -m venv .venv
         # shellcheck disable=SC1091
         source .venv/bin/activate
-        pip install --upgrade pip setuptools
+        pip install --upgrade pip
+        # TODO: Replace the setuptools pin with an '--upgrade' once the incompatibility
+        # issue of BlackDuck with the latest version is resolved.
+        pip install "setuptools==80.10.1" wheel
         pip install pipdeptree
         # configure synopsys detect to use the virtualenv
         py_v=$(which python)
@@ -17,6 +20,7 @@ if [ "${FS_SCANNER}" = "blackduck" ]; then
         echo "DETECT_PYTHON_PATH=$py_v" >>"$GITHUB_ENV"
         echo "DETECT_PIP_PATH=$pip_v" >>"$GITHUB_ENV"
         echo "DETECT_EXCLUDED_DIRECTORIES=**/.venv" >>"$GITHUB_ENV"
+        echo "DETECT_PIP_REQUIREMENTS_PATH=$(pwd)/requirements.txt" >> "$GITHUB_ENV"
 
         # Create a script to generate all the required and optional dependencies
         # We want BlackDuck to verify all Python modules just in case
