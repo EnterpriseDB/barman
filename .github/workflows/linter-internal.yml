@@ -8,7 +8,7 @@ on:
     branches:
       - master
       - internal
-      - 'REL_[0-9]+_[0-9]+_STABLE'
+      - "REL_[0-9]+_[0-9]+_STABLE"
     types:
       - opened
       - edited
@@ -21,12 +21,12 @@ on:
     branches:
       - master
       - internal
-      - 'REL_[0-9]+_[0-9]+_STABLE'
+      - "REL_[0-9]+_[0-9]+_STABLE"
 
   schedule:
     # Lint code base every Monday 12:00 am. The idea here is to catch possible
     # issues that were not detected during the normal development workflow.
-    - cron: '0 0 * * 1'
+    - cron: "0 0 * * 1"
 
   workflow_dispatch:
     inputs:
@@ -64,12 +64,12 @@ jobs:
         uses: actions/setup-python@v5
 
       - name: Super-linter
-        uses: super-linter/super-linter/slim@v7
+        uses: super-linter/super-linter/slim@v8
         env:
           # To report GitHub Actions status checks
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Linters configuration.
-          LINTER_RULES_PATH: '.'
+          LINTER_RULES_PATH: "."
           # We are not interested in linting the these files:
           # * Security workflows provided by the Foundation team, as we are not supposed
           #   to be changing them.
