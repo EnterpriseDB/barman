@@ -230,11 +230,6 @@ jobs:
           - postgres-version: 14
             postgres-encryption-mode: tde
 
-          # TDE is buggy on EPAS/PGE 18. While we wait for a fix, we disable it here
-          # to avoid test failures
-          - postgres-version: 18
-            postgres-encryption-mode: tde
-
     steps:
       - name: Checkout the barman-testing repository
         uses: actions/checkout@v4
