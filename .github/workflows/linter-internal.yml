@@ -213,7 +213,7 @@ jobs:
                   file_name = changed_file["filename"]
 
                   if (
-                      file_name.lower().startswith((".github/internal", "internal")) or
+                      file_name.lower().startswith((".github/internal", "internal", ".claude")) or
                       re.match(r"^\.github\/workflows\/.+-internal.ya?ml$", file_name, re.IGNORECASE)
                   ):
                       errors.append(f"`port-to-master` label is present, but `{file_name}` is an internal file")
