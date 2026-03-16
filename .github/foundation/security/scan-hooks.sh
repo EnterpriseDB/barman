@@ -10,10 +10,7 @@ if [ "${FS_SCANNER}" = "blackduck" ]; then
         # shellcheck disable=SC1091
         source .venv/bin/activate
         pip install --upgrade pip
-        # TODO: Replace the setuptools pin with an '--upgrade' once the incompatibility
-        # issue of BlackDuck with the latest version is resolved.
-        pip install "setuptools==80.10.1" wheel
-        pip install pipdeptree
+        pip install wheel pipdeptree
         # configure synopsys detect to use the virtualenv
         py_v=$(which python)
         pip_v=$(which pip)
@@ -22,29 +19,11 @@ if [ "${FS_SCANNER}" = "blackduck" ]; then
         echo "DETECT_EXCLUDED_DIRECTORIES=**/.venv" >>"$GITHUB_ENV"
         echo "DETECT_PIP_REQUIREMENTS_PATH=$(pwd)/requirements.txt" >> "$GITHUB_ENV"
 
-        # Create a script to generate all the required and optional dependencies
-        # We want BlackDuck to verify all Python modules just in case
-        cat << EOF > generate_requirements.py
-import setuptools
-from unittest.mock import patch
-
-with patch.object(setuptools, 'setup') as mock_setup:
-    import setup
-
-    args, kwargs = mock_setup.call_args
-
-    requirements = kwargs["install_requires"]
-
-    for extras_require in kwargs["extras_require"].values():
-        requirements += extras_require
-
-    with open("./requirements.txt", "w") as fd:
-        fd.write("\n".join(requirements))
-EOF
-
-        # Parse and install the requirements
-        python generate_requirements.py
-        pip install -r requirements.txt
+        # Install barman with all optional dependencies for comprehensive security scanning
+        pip install ".[all]"
+        
+        # Generate requirements.txt from installed packages for BlackDuck
+        pipdeptree --freeze > requirements.txt
         pipdeptree
         ;;
 
