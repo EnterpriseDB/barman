@@ -358,14 +358,14 @@ workflows on the release tag, e.g. `release/3.12.1`.
       available for promotion. Select all packages and verify that all the packages are
       present for supported operating systems and versions, and system architectures:
 
-      | OS           | OS versions   | Architectures |
-      | ------ | ------------ | ------------- |
-      | Debian       | 11, 12                   | amd64                        |
-      | Debian       | 12                       | arm64                        |
-      | RedHat       | 8                        | amd64, ppc64le               |
-      | RedHat       | 9                        | amd64, ppc64le, s390x, arm64 |
-      | SLES         | 15 SP5                   | amd64, ppc64le               |
-      | Ubuntu       | 20.04, 22.04             | amd64                        |
+      | OS     | OS versions  | Architectures                |
+      | ------ | ------------ | ---------------------------- |
+      | Debian | 11, 12       | amd64                        |
+      | Debian | 12           | arm64                        |
+      | RedHat | 8            | amd64, ppc64le               |
+      | RedHat | 9            | amd64, ppc64le, s390x, arm64 |
+      | SLES   | 15 SP5       | amd64, ppc64le               |
+      | Ubuntu | 20.04, 22.04 | amd64                        |
 
    5. Click on the `promote` button top right to perform the copy of packages to the
       production repositories. You will be asked to confirm the list of packages to
