@@ -10,7 +10,12 @@ if [ "${FS_SCANNER}" = "blackduck" ]; then
         # shellcheck disable=SC1091
         source .venv/bin/activate
         pip install --upgrade pip
-        pip install wheel pipdeptree
+        # TODO: Replace the setuptools pin with an '--upgrade' once the incompatibility
+        # issue of BlackDuck with the latest version is resolved.
+        # TODO: Stop installing setuptools once Barman no longer depends on setuptools
+        # for building its Python package.
+        pip install "setuptools==80.10.1" wheel
+        pip install pipdeptree
         # configure synopsys detect to use the virtualenv
         py_v=$(which python)
         pip_v=$(which pip)
