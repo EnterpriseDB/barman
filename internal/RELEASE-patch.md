@@ -419,6 +419,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
       | Debian | 12           | arm64                        |
       | RedHat | 8            | amd64, ppc64le               |
       | RedHat | 9            | amd64, ppc64le, s390x, arm64 |
+      | RedHat | 10           | amd64, ppc64le, s390x, arm64 |
       | SLES   | 15 SP5       | amd64, ppc64le               |
       | Ubuntu | 20.04, 22.04 | amd64                        |
 

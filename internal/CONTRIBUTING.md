@@ -496,7 +496,7 @@ Otherwise, we rely on the weekly runs to avoid unnecessary costs and times.
 When triggered, this runs the full pytest-based integration test suite against
 real PostgreSQL instances across multiple combinations of:
 
-- **Distributions**: Debian 11/12, RHEL 8/9, SLES 15.6, Ubuntu 22.04/24.04
+- **Distributions**: Debian 11/12, RHEL 8/9/10, SLES 15.6, Ubuntu 22.04/24.04
 - **PostgreSQL flavours**: `pg` (PostgreSQL), `pge` (Postgres Extended), `epas` (EPAS)
 - **PostgreSQL versions**: 13 through 18
 - **Encryption modes**: `plain` and `tde` (TDE is only available for EPAS/PGE 15+)

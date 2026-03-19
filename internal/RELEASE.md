@@ -364,6 +364,7 @@ workflows on the release tag, e.g. `release/3.12.1`.
       | Debian | 12           | arm64                        |
       | RedHat | 8            | amd64, ppc64le               |
       | RedHat | 9            | amd64, ppc64le, s390x, arm64 |
+      | RedHat | 10           | amd64, ppc64le, s390x, arm64 |
       | SLES   | 15 SP5       | amd64, ppc64le               |
       | Ubuntu | 20.04, 22.04 | amd64                        |
 
