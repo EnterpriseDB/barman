@@ -205,6 +205,33 @@ class RelNote:
         )
 
 
+class _IndentedDumper(yaml.Dumper):
+    """Custom YAML dumper that forces indentation of list items.
+
+    By default, PyYAML writes list items at the same indentation level as
+    their parent key (indentless mode), which causes CI YAML linters to
+    fail. This dumper overrides ``increase_indent`` to always use indented
+    mode, ensuring list items are indented relative to their parent key.
+
+    Example of default PyYAML output (fails linting)::
+
+        relnotes:
+        - summary: foo
+          jira_tickets:
+          - BAR-123
+
+    Expected output with this dumper (passes linting)::
+
+        relnotes:
+          - summary: foo
+            jira_tickets:
+              - BAR-123
+    """
+
+    def increase_indent(self, flow=False, indentless=False):
+        return super().increase_indent(flow=flow, indentless=False)
+
+
 class RelNotesHandler:
     """Handle release notes for a new version of a software.
 
@@ -444,7 +471,7 @@ class RelNotesHandler:
                 return dumper.represent_scalar("tag:yaml.org,2002:str", data, style="|")
             return dumper.represent_scalar("tag:yaml.org,2002:str", data)
 
-        yaml.add_representer(str, str_representer)
+        _IndentedDumper.add_representer(str, str_representer)
 
         data = dict()
         data["version"] = self.version
@@ -460,10 +487,11 @@ class RelNotesHandler:
             yaml.dump(
                 data,
                 file,
+                Dumper=_IndentedDumper,
                 allow_unicode=True,
                 encoding="utf-8",
                 sort_keys=False,
-                indent=4,
+                indent=2,
             )
         print("YAML file created successfully!")
 
