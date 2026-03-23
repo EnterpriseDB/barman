@@ -113,7 +113,7 @@ jobs:
 
     steps:
       - name: Checkout foundation repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: EnterpriseDB/foundation-packaging
           ref: ${{ env.FOUNDATION_VER }}
@@ -124,7 +124,7 @@ jobs:
         uses: ./foundation/actions/get/foundation-config
 
       - name: Checkout barman source code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
           path: src
@@ -177,7 +177,7 @@ jobs:
           use-file: packaging/foundation-generate-sources.sh
 
       - name: Upload dist for pypi delivery
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist
           path: ./dist
@@ -212,7 +212,7 @@ jobs:
 
     steps:
       - name: Checkout foundation repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: EnterpriseDB/foundation-packaging
           ref: ${{ env.FOUNDATION_VER }}
@@ -226,7 +226,7 @@ jobs:
           download-path: packaging
 
       - name: Checkout barman source code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
           path: src
@@ -234,7 +234,7 @@ jobs:
           token: ${{ env.GITHUB_TOKEN }}
 
       - name: Checkout barman workflows
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
           path: internal-workflows
@@ -287,7 +287,7 @@ jobs:
     steps:
       - name: Checkout foundation repository
         if: ${{ matrix.architecture == 'amd64' }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: EnterpriseDB/foundation-packaging
           ref: ${{ env.FOUNDATION_VER }}
@@ -427,7 +427,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout foundation repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: EnterpriseDB/foundation-packaging
           ref: ${{ env.FOUNDATION_VER }}
@@ -441,13 +441,13 @@ jobs:
           artifact-name: packaging-config
 
       - name: Download builds-* artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: builds-${{ matrix.distro == 'oraclelinux' && 'el' || matrix.distro }}-${{ matrix.distro-version }}-amd64
           path: packages
 
       - name: Checkout foundation-test-runner repository branch/tag ${{ env.FOUNDATION_TESTRUNNER_VER }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: EnterpriseDB/foundation-test-runner
           ref: ${{ env.FOUNDATION_TESTRUNNER_VER }}
@@ -539,7 +539,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout foundation repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: EnterpriseDB/foundation-packaging
           ref: ${{ env.FOUNDATION_VER }}
@@ -568,7 +568,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout foundation repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: EnterpriseDB/foundation-packaging
           ref: ${{ env.FOUNDATION_VER }}

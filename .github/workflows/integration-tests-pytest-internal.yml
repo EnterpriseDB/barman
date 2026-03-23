@@ -128,12 +128,12 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: "${{ env.BARMAN_INTERNAL_REF }}"
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.13'
 
@@ -146,7 +146,7 @@ jobs:
           python -m build --wheel --outdir dist
 
       - name: Upload Barman wheel
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: barman-wheel
           path: dist/barman-*.whl
@@ -232,7 +232,7 @@ jobs:
 
     steps:
       - name: Checkout the barman-testing repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: EnterpriseDB/barman-testing
           path: ./barman-testing
@@ -243,7 +243,7 @@ jobs:
       # in the pytest action. We avoid putting it outside of the barman-testing because
       # that causes pytest to fail by not finding our custom options in conftest.py.
       - name: Download Barman wheel
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: barman-wheel
           path: ./barman-testing/actions/pytest/barman-wheel

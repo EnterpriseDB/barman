@@ -20,7 +20,7 @@ runs:
   using: "composite"
   steps:
     - name: Checkout barman-docs repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
       with:
         repository: EnterpriseDB/barman-docs.github.io
         ref: main
@@ -35,7 +35,7 @@ runs:
             exit(1)
       shell: python
     - name: Download documentation
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v7
       with:
         name: documentation
         path: barman-docs/static/release/${{ inputs.barman-version }}
@@ -48,7 +48,7 @@ runs:
         ls barman-docs/static/release/${{ inputs.barman-version }}
       shell: bash
     - name: Commit changes
-      uses: EndBug/add-and-commit@v9
+      uses: EndBug/add-and-commit@v10
       with:
         add: '["static/release/${{ inputs.barman-version }}", "content/release/latest.md"]'
         cwd: ./barman-docs
@@ -57,7 +57,7 @@ runs:
         push: false
     - name: Create Pull Request
       id: cpr
-      uses: peter-evans/create-pull-request@v7
+      uses: peter-evans/create-pull-request@v8
       with:
         base: main
         branch: dev/doc_${{ inputs.barman-version }}

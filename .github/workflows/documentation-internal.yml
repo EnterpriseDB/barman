@@ -37,13 +37,13 @@ jobs:
       documentation: ${{ steps.set-artifacts.outputs.html }}
     steps:
       - name: Checkout Barman source code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
           path: src
           ref: ${{inputs.barman-ref}}
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: edb-slonik
@@ -62,7 +62,7 @@ jobs:
       - name: Build and push docker image if pull failed
         id: build-and-push-docker-image
         if: "steps.pull-docker-image.outcome == 'failure'"
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ${{ github.workspace }}/src/docs
           tags: ${{ env.SPHINX_IMAGE }}
@@ -79,7 +79,7 @@ jobs:
           ls -l ${{ github.workspace }}/src/docs/dist
         shell: bash
       - name: Upload pdf documentation artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: manual.pdf
           path: ${{ github.workspace }}/src/docs/dist/manual.pdf
@@ -91,7 +91,7 @@ jobs:
           rm  ${{ github.workspace }}/src/docs/dist/manual.pdf
         shell: bash
       - name: Upload html documentation artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: documentation
           path: ${{ github.workspace }}/src/docs/dist
@@ -120,7 +120,7 @@ jobs:
         env:
           RELEASE: ${{ inputs.barman-ref }}
       - name: Checkout barman source code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
           path: workflows
