@@ -77,14 +77,6 @@ on:
           - ppc64le
           - s390x
 
-      smoke-tests:
-        description: Level of smoke testing to be carried out
-        required: true
-        default: minimal
-        type: choice
-        options:
-          - minimal
-
 env:
   FOUNDATION_VER: ${{ vars.FOUNDATION_PACKAGING_VERSION }}
   FOUNDATION_TESTRUNNER_VER: ${{ vars.FOUNDATION_TESTRUNNER_VERSION }}
@@ -339,15 +331,14 @@ jobs:
               for pg_version in pg_versions:
                 for with_tde in tde_states:
                   # Skip all but one combination of pg_flavour, pg_version and
-                  # with_tde for minimal smoke tests because these variables are
-                  # irrelevant for the install-only tests.
-                  if context["smoke-tests"] == "minimal":
-                    if (
-                      pg_version != pg_versions[-1] or
-                      pg_flavour != pg_flavours[-1] or
-                      with_tde
-                    ):
-                      continue
+                  # with_tde because these variables are irrelevant for the
+                  # install-only smoke tests.
+                  if (
+                    pg_version != pg_versions[-1] or
+                    pg_flavour != pg_flavours[-1] or
+                    with_tde
+                  ):
+                    continue
                   if with_tde and (pg_flavour == "postgres" or pg_version < 15):
                     # Do not test with TDE with OSS PostgreSQL or any PG before
                     # version 15
@@ -373,13 +364,11 @@ jobs:
                   )
                   new_matrix.append(elem)
 
-                  # Adding OL9 and AlmaLinux9 to the smoke tests using el9 as base and
-                  # minimal smoke tests are requested
+                  # Adding OL9 and AlmaLinux9 to the smoke tests using el9 as base
                   if (
                     context["distro"] == "el" and
                     context["distro-version"] == "9" and
-                    context["architecture"] == "amd64" and
-                    context["smoke-tests"] == "minimal"
+                    context["architecture"] == "amd64"
                   ):
                     for compatible_el in ('oraclelinux', ):
                       extra_el = context.copy()
@@ -449,7 +438,6 @@ jobs:
 
       - name: Setup smoke tests container
         if: >
-          matrix.smoke-tests == 'minimal' &&
           contains(fromJSON('["oraclelinux", "almalinux"]'), matrix.distro) == false
         uses: ./foundation-test/actions/container/setup
         with:
@@ -460,7 +448,6 @@ jobs:
 
       - name: Setup smoke tests container for OracleLinux or AlmaLinux
         if: >
-          matrix.smoke-tests == 'minimal' &&
           contains(fromJSON('["oraclelinux", "almalinux"]'), matrix.distro) == true
         uses: ./foundation-test/actions/container/setup
         with:
@@ -472,7 +459,6 @@ jobs:
 
       - name: Fix up runner for OracleLinux or AlmaLinux version 9
         if: >
-          matrix.smoke-tests == 'minimal' &&
           contains(fromJSON('["oraclelinux", "almalinux"]'), matrix.distro) == true &&
           matrix.distro-version == '9'
         uses: ./foundation/actions/linux/container/execute
@@ -486,17 +472,15 @@ jobs:
             "\$@"
             EOF
             chmod 750 /usr/bin/sudo
-      - name: Copy relevant files containing the smoke-tests
-        if: matrix.smoke-tests == 'minimal'
+      - name: Copy relevant files containing the smoke tests
         run: |
           docker cp -a packaging-config ${{ env.CONTAINER_NAME }}:/home/runner
 
-      - name: Run minimal smoke tests
-        if: matrix.smoke-tests == 'minimal'
+      - name: Run smoke tests
         uses: ./foundation/actions/linux/container/execute
         with:
           script: |
-            bash /home/runner/packaging-config/smoke-tests/minimal-foundation-smoke-tests.sh
+            bash /home/runner/packaging-config/smoke-tests/foundation-smoke-tests.sh
 
 
   manifest:
