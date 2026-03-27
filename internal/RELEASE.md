@@ -267,7 +267,6 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    * `Distribution family`: `ALL`.
    * `Distribution version`: `ALL`.
    * `CPU Architecture`: `ALL`.
-   * `Level of smoke testing to be carried out`: `minimal`.
 
    This workflow will:
 
