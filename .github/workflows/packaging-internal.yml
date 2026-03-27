@@ -84,7 +84,6 @@ on:
         type: choice
         options:
           - minimal
-          - legacy
 
 env:
   FOUNDATION_VER: ${{ vars.FOUNDATION_PACKAGING_VERSION }}
@@ -349,12 +348,6 @@ jobs:
                       with_tde
                     ):
                       continue
-                  if (
-                    context["smoke-tests"] == "legacy" and
-                    context["architecture"] == "s390x"
-                  ):
-                    # Skip legacy smoke tests on s390
-                    continue
                   if with_tde and (pg_flavour == "postgres" or pg_version < 15):
                     # Do not test with TDE with OSS PostgreSQL or any PG before
                     # version 15
@@ -505,30 +498,6 @@ jobs:
           script: |
             bash /home/runner/packaging-config/smoke-tests/minimal-foundation-smoke-tests.sh
 
-      - name: Docker Login
-        if: matrix.smoke-tests == 'legacy'
-        run: |
-          echo ${{ secrets.GH_SLONIK }} | docker login ghcr.io -u edb-slonik --password-stdin
-
-      - name: Setup qemu
-        if: matrix.smoke-tests == 'legacy'
-        run: |
-          docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
-
-      - name: Run legacy smoke tests
-        if: matrix.smoke-tests == 'legacy'
-        shell: bash
-        run: |
-          set -x
-          cd packaging-config/smoke-tests
-          ./foundation_smoke_test.sh \
-              ${{ matrix.distro }} \
-              ${{ matrix.distro-version }} \
-              ${{ matrix.pg-flavour }} \
-              ${{ matrix.pg-version }} \
-              ${{ matrix.with-tde }} \
-              ${{ matrix.architecture }} \
-              ${{ github.workspace }}/packages/${{ matrix.distro }}-${{ matrix.distro-version }}-${{ matrix.architecture }}/*.${{ matrix.package-type }}
 
   manifest:
     # Only run packaging for non-PR events or PRs with 'run-packaging' label.
