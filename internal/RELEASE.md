@@ -148,7 +148,6 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    * [Linters](https://github.com/EnterpriseDB/barman-internal/actions/workflows/linter-internal.yml)
    * [SonarQube scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml)
    * [Black Duck scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/blackduck-scan-internal.yml)
-   * [Trufflehog scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/trufflehog-scan-internal.yml)
 
    Note: fill `Use workflow from` as `internal`, so it uses the workflow code from the
    `internal` branch, and set the source code checkout in the workflow parameters as
