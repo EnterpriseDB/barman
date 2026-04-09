@@ -9,7 +9,7 @@ on:
   schedule:
     # Run integration tests every Monday at midnight UTC. That should be enough to catch
     # any issues.
-    - cron: '0 0 * * 1'
+    - cron: "0 0 * * 1"
 
   workflow_dispatch:
     inputs:
@@ -40,7 +40,7 @@ on:
           - debian:12
           - el:8
           - el:9
-          - sles:15.6
+          - sles:15.7
           - ubuntu:22.04
           - ubuntu:24.04
 
@@ -62,12 +62,12 @@ on:
         type: choice
         options:
           - all
-          - '13'
-          - '14'
-          - '15'
-          - '16'
-          - '17'
-          - '18'
+          - "13"
+          - "14"
+          - "15"
+          - "16"
+          - "17"
+          - "18"
 
       postgres-encryption-mode:
         description: Postgres encryption mode to test against.
@@ -88,7 +88,7 @@ on:
 env:
   # The GitHub username to use for pulling the images from the GitHub Container
   # Registry, and for checking out the barman-testing repository.
-  GITHUB_USERNAME: 'edb-slonik'
+  GITHUB_USERNAME: "edb-slonik"
   GITHUB_TOKEN: ${{ secrets.GH_SLONIK }}
 
   # Normalize arguments independent of the event which triggered the workflow.
@@ -135,7 +135,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          python-version: '3.13'
+          python-version: "3.13"
 
       - name: Install or upgrade build dependencies
         run: |
@@ -169,7 +169,7 @@ jobs:
           set -exu
 
           if [[ "${{ env.DISTRO }}" == "all" ]]; then
-              echo "distro=['debian:11', 'debian:12', 'el:8', 'el:9', 'sles:15.6', 'ubuntu:22.04', 'ubuntu:24.04']" >> "${GITHUB_OUTPUT}"
+              echo "distro=['debian:11', 'debian:12', 'el:8', 'el:9', 'sles:15.7', 'ubuntu:22.04', 'ubuntu:24.04']" >> "${GITHUB_OUTPUT}"
           else
               echo "distro=['${{ env.DISTRO }}']" >> "${GITHUB_OUTPUT}"
           fi
