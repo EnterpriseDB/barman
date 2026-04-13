@@ -482,14 +482,17 @@ jobs:
           script: |
             bash /home/runner/packaging-config/smoke-tests/foundation-smoke-tests.sh
 
-
-  manifest:
+  publish:
     # Only run packaging for non-PR events or PRs with 'run-packaging' label.
     # We need to reevaluate this in every job because the environment context
     # is not available before the job creation.
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-packaging')
     needs: [smoke-tests, prepare]
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+      actions: write
     steps:
       - name: Checkout foundation repository
         uses: actions/checkout@v6
@@ -506,37 +509,15 @@ jobs:
           secret: ${{secrets.PASSPHRASE}}
           serialized: ${{ needs.prepare.outputs.serialized }}
 
-      - name: Manifest
-        uses: ./foundation/actions/publish/manifest
-
-  conveyor-upload:
-    # Only run packaging for non-PR events or PRs with 'run-packaging' label.
-    # We need to reevaluate this in every job because the environment context
-    # is not available before the job creation.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-packaging')
-    needs: [manifest, smoke-tests]
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write
-      contents: read
-    steps:
-      - name: Checkout foundation repository
-        uses: actions/checkout@v6
-        with:
-          repository: EnterpriseDB/foundation-packaging
-          ref: ${{ env.FOUNDATION_VER }}
-          token: ${{ env.GITHUB_TOKEN }}
-          path: foundation
-
-      - name: Upload
-        uses: ./foundation/actions/publish/conveyor-upload
+      - name: Publish
+        uses: ./foundation/actions/publish
 
   documentation:
     # Only run packaging for non-PR events or PRs with 'run-packaging' label.
     # We need to reevaluate this in every job because the environment context
     # is not available before the job creation.
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-packaging')
-    needs: [manifest, smoke-tests]
+    needs: [publish, smoke-tests]
     uses: ./.github/workflows/documentation-internal.yml
     with:
       barman-ref: ${{inputs.barman-ref}}
