@@ -277,7 +277,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout foundation repository
-        if: ${{ matrix.architecture == 'amd64' }}
         uses: actions/checkout@v6
         with:
           repository: EnterpriseDB/foundation-packaging
@@ -286,7 +285,6 @@ jobs:
           path: foundation
 
       - name: Deserialize env
-        if: ${{ matrix.architecture == 'amd64' }}
         id: deserialize
         uses: ./foundation/actions/environment/deserialize
         with:
@@ -294,7 +292,6 @@ jobs:
           serialized: ${{ matrix.serialized }}
 
       - name: packaging
-        if: ${{ matrix.architecture == 'amd64' }}
         uses: ./foundation/actions/linux/package/
         with:
           distro-name: ${{ matrix.distro }}
@@ -425,7 +422,7 @@ jobs:
       - name: Download builds-* artifact
         uses: actions/download-artifact@v7
         with:
-          name: builds-${{ matrix.distro == 'oraclelinux' && 'el' || matrix.distro }}-${{ matrix.distro-version }}-amd64
+          name: builds-${{ matrix.distro == 'oraclelinux' && 'el' || matrix.distro }}-${{ matrix.distro-version }}-${{ matrix.architecture }}
           path: packages
 
       - name: Checkout foundation-test-runner repository branch/tag ${{ env.FOUNDATION_TESTRUNNER_VER }}
@@ -466,12 +463,32 @@ jobs:
           script: |
             # Create the expected home dir for the runner
             mkdir -p /home/runner
-            # Create a fake sudo because we are root in these images and there's no sudo
+            # Create a fake sudo because we are root in these images and there's no sudo.
+            # Strip leading flags (e.g. -E, -u) since we already run as root.
             cat << EOF > /usr/bin/sudo
             #!/usr/bin/bash
-            "\$@"
+            while [[ "\$1" == -* ]]; do
+                [[ "\$1" == "-u" || "\$1" == "-g" ]] && shift
+                shift
+            done
+            exec "\$@"
             EOF
             chmod 750 /usr/bin/sudo
+      - name: Deserialize env
+        id: deserialize
+        uses: ./foundation/actions/environment/deserialize
+        with:
+          secret: ${{ secrets.PASSPHRASE }}
+          serialized: ${{ matrix.serialized }}
+
+      - name: Install repos defined inside foundation.yml
+        uses: ./foundation-test/actions/install/repositories
+        with:
+          distro: ${{ matrix.distro }}
+          distro-version: ${{ matrix.distro-version }}
+          distro-arch: ${{ matrix.architecture }}
+          postgres-version: ${{ matrix.postgres-version }}
+
       - name: Copy relevant files containing the smoke tests
         run: |
           docker cp -a packaging-config ${{ env.CONTAINER_NAME }}:/home/runner
