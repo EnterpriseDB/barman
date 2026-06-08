@@ -65,7 +65,7 @@ runs:
         title: "Documentation for ${{ inputs.barman-version }}"
         token: ${{ inputs.documentation-pages-token }}
         team-reviewers: |
-          barman-team
+          barman-admins
     - name: Check outputs
       if: ${{ steps.cpr.outputs.pull-request-number }}
       run: |
