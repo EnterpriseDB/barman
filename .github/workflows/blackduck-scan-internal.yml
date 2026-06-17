@@ -6,9 +6,12 @@
 name: Foundation-Security/Black Duck Scan
 
 on:
-  push:
-    tags:
-      - "**"
+  # Tag pushes are intentionally excluded. For release builds, BlackDuck
+  # scanning is handled by the sbom-squad-scan job in packaging-internal.yml,
+  # which scans the produced packages. Do not re-add this trigger.
+  # push:
+  #   tags:
+  #     - "**"
   pull_request:
     types: [opened, synchronize, reopened]
     branches:
