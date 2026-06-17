@@ -14,7 +14,7 @@ on:
       - "*master*"
       - "*STABLE*"
       - "internal"
-      - 'REL_[0-9]+_[0-9]+_STABLE'
+      - "REL_[0-9]+_[0-9]+_STABLE"
   pull_request:
     types: [opened, synchronize, reopened]
     branches:
@@ -96,6 +96,14 @@ jobs:
           lfs: true
           path: foundation-security
           token: ${{ secrets.GH_SLONIK }}
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v8.2.0
 
       - name: SonarQube Scan
         id: call-sq-composite
