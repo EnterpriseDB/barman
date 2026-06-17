@@ -23,8 +23,12 @@ set -e
 BASE="$(dirname $(cd $(dirname "$0"); pwd))"
 cd "$BASE"
 
-VERSION="$(python -c 'd={}; exec(open("barman/version.py").read(), d); print(d["__version__"])')"
-./setup.py sdist
+# Use --locked to avoid unexpected changes in the uv.lock file, which should be updated
+# manually by developers, when in need.
+VERSION="$(uv version --locked --short)"
+# Require hashes to match what is in the uv.lock file, to ensure the release is built
+# with the exact same dependencies as tested.
+uv build --sdist --require-hashes
 if ! git tag -s -m "Release ${VERSION}" release-internal/"${VERSION}"
 then
   echo "Cannot tag the release as the private key is missing"

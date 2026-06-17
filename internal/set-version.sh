@@ -122,8 +122,11 @@ else
     exit 1
 fi
 
-sed -i -e "s/__version__ = .*/__version__ = \"${release_version}\"/" \
-    barman/version.py
+# uv version updates the version field in pyproject.toml, which is the
+# canonical source of truth since the migration to uv_build. We use
+# --locked to ensure no unexpected changes occur in the uv.lock file,
+# which should be updated manually by developers, when in need.
+uv version --locked "${release_version}"
 
 # shellcheck disable=SC3014
 if [ "$DOCKER" = true ]
@@ -134,7 +137,7 @@ else
 fi
 
 git add docs/_build/man \
-    barman/version.py
+    pyproject.toml
 git commit -sm "Version set to ${release_version}"
 
 echo "Version set to ${release_version}"
