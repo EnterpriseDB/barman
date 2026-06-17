@@ -132,18 +132,17 @@ jobs:
         with:
           ref: "${{ env.BARMAN_INTERNAL_REF }}"
 
-      - name: Set up Python
+      - name: Set up Python 3.12
         uses: actions/setup-python@v6
         with:
-          python-version: "3.13"
+          python-version: "3.12"
 
-      - name: Install or upgrade build dependencies
-        run: |
-          pip install --upgrade pip setuptools wheel build
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v8.2.0
 
       - name: Build Barman wheel
         run: |
-          python -m build --wheel --outdir dist
+          uv build --wheel --require-hashes
 
       - name: Upload Barman wheel
         uses: actions/upload-artifact@v7
