@@ -1,0 +1,21 @@
+# uv installer for Foundation packaging containers.
+# Used by the post-container-script in packaging-internal.yml AFTER pip has
+# been upgraded via pip-requirements.txt. pip is upgraded first because the
+# bundled pip on some distros (e.g. SLES 15 SP7 ships pip 20.0.2) cannot
+# resolve uv's manylinux wheel tags. See pip-requirements.txt for details.
+#
+# Hashes cover all Linux architectures used by Foundation packaging images:
+#   manylinux_2_17_x86_64            (amd64)
+#   manylinux_2_17_aarch64           (arm64, older glibc)
+#   manylinux_2_28_aarch64           (arm64, newer glibc)
+#   manylinux_2_17_s390x             (s390x)
+#   manylinux_2_17_ppc64le           (ppc64le)
+#
+# To update: find the new version's wheel hashes at https://pypi.org/pypi/uv/json
+# and replace the version and hashes below.
+uv==0.11.21 \
+    --hash=sha256:b9ecdefa81db7e966d1655988cad6f840316228381dd69131ebc4ae9362bbccd \
+    --hash=sha256:00193e4e077c27ee3d66da356744dbf0b3aa59356dfbd9a9efb1dc8469af8ad7 \
+    --hash=sha256:4ed98ff3165bf7b339692d0df918b87e6d36eb0bed5183466330d27d5730d57b \
+    --hash=sha256:525ef0eb56ff982357a321eca953307d824ab6f58473630c69521e8085f12b0a \
+    --hash=sha256:66906cfa7c29c2cf4ea5117cf5614b0b83078ff669e664e2187071fcb24c85c1

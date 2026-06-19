@@ -1,0 +1,17 @@
+# Bootstrap pip for Foundation packaging containers.
+# Used by the post-container-script in packaging-internal.yml BEFORE installing
+# uv. The bundled pip (e.g. 20.0.2 on SLES 15 SP7) cannot resolve uv's modern
+# manylinux wheel tags; upgrading pip first fixes that.
+#
+# pip ships as a pure-Python wheel (py3-none-any) so any pip version can install
+# it, including very old ones.
+#
+# To update: find the new version's wheel hash at https://pypi.org/pypi/pip/json
+# (look for the py3-none-any .whl entry under "releases") and replace below.
+#
+# Some distros use Python 3.9; the last pip version supporting it is 26.0.1, so we
+# need to conditionally install the correct version.
+pip==26.1.2; python_version >= '3.10' \
+    --hash=sha256:382ff9f685ee3bc25864f820aa50505825f10f5458ffff07e30a6d96e5715cab
+pip==26.0.1; python_version < '3.10' \
+    --hash=sha256:bdb1b08f4274833d62c1aa29e20907365a2ceb950410df15fc9521bad440122b
