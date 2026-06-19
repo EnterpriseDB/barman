@@ -51,7 +51,7 @@ jobs:
       - name: Get docker image name and tag (SPHINX_IMAGE)
         run: |
           # shellcheck disable=SC2086
-          echo "SPHINX_IMAGE=ghcr.io/enterprisedb/barman/barman-sphinx:latest" >> $GITHUB_ENV
+          echo "SPHINX_IMAGE=ghcr.io/enterprisedb/barman/barman-sphinx:trixie" >> $GITHUB_ENV
         shell: bash
       - name: Pull docker image if available
         id: pull-docker-image
