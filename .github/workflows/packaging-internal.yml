@@ -181,6 +181,8 @@ jobs:
         with:
           use-script: |
             mv packaging/rpm/barman.foundationspectemplate packaging/rpm/barman.spec
+            cp src/.github/internal/workflows/packaging/pip-requirements.txt packaging/pip-requirements.txt
+            cp src/.github/internal/workflows/packaging/requirements.txt packaging/uv-requirements.txt
 
       # Serialize the env to the output for matrix to use it
       - name: Serialize env
@@ -298,6 +300,39 @@ jobs:
           distro-version: ${{ matrix.distro-version }}
           distro-arch: ${{ matrix.architecture }}
           type: ${{ matrix.package-type }}
+          post-container-script: |
+            set -exu
+
+            # SLES 15 SP7 contains Python 3.6 by default, which is not supported by uv
+            # in PyPI. Install Python 3.11 so we can install uv in the container.
+            if [ "$DISTRO" = "sles" ] && [ "$DISTRO_VERSION" = "15sp7" ]; then
+              PYTHON=python3.11
+              sudo zypper --non-interactive install python311
+            # On Debian and Ubuntu we need to install venv package as it's not included
+            # in the system Python installation.
+            elif [ "$DISTRO" = "debian" ] || [ "$DISTRO" = "ubuntu" ]; then
+              if [ "$DISTRO_VERSION" == "11" ]; then
+                PYTHON=python3.9
+              elif [ "$DISTRO_VERSION" == "12" ]; then
+                PYTHON=python3.11
+              elif [ "$DISTRO_VERSION" == "22.04" ]; then
+                PYTHON=python3.10
+              elif [ "$DISTRO_VERSION" == "24.04" ]; then
+                PYTHON=python3.12
+              fi
+              sudo apt-get update
+              sudo apt-get install -y $PYTHON-venv
+            else
+              PYTHON=python3
+            fi
+
+            # Install uv and make it available in PATH, so the RPM/DEB specs can use it
+            # later. We use a virtual environment because pip is not available in the
+            # system Python in the container images.
+            $PYTHON -m venv /tmp/uv-venv
+            /tmp/uv-venv/bin/pip install --require-hashes -r /home/runner/packaging-config/pip-requirements.txt
+            /tmp/uv-venv/bin/pip install --require-hashes -r /home/runner/packaging-config/uv-requirements.txt
+            sudo ln -s /tmp/uv-venv/bin/uv /usr/local/bin/uv
 
   enrich-packaging-matrix:
     # Only run packaging for non-PR events or PRs with 'run-packaging' label.
