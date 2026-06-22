@@ -2,7 +2,7 @@
 #
 # barman - Backup and Recovery Manager for PostgreSQL
 #
-# © Copyright EnterpriseDB UK Limited 2011-2025
+# © Copyright EnterpriseDB UK Limited 2011-2026
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -54,15 +54,14 @@ def parse_args() -> Namespace:
         "--source-directory",
         type=str,
         required=True,
-        help="Directory where the release note files to be "
-        "merged in YAML format are",
+        help="Directory where the release note files to be merged in YAML format are",
     )
     parser.add_argument(
         "-v",
         "--version",
         type=str,
         required=True,
-        help="" "Version that is being released",
+        help="Version that is being released",
     )
     parser.add_argument(
         "-d", "--date", type=date.fromisoformat, required=True, help="Release date"

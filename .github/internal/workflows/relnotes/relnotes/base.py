@@ -2,7 +2,7 @@
 #
 # barman - Backup and Recovery Manager for PostgreSQL
 #
-# © Copyright EnterpriseDB UK Limited 2011-2025
+# © Copyright EnterpriseDB UK Limited 2011-2026
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -329,7 +329,7 @@ class RelNotesHandler:
             self._error(f"Source directory does not exist: `{directory}`.")
         except NotADirectoryError:
             self._error(
-                "Source directory is not a directory, but a file: " f"`{directory}`."
+                f"Source directory is not a directory, but a file: `{directory}`."
             )
         except Exception as exc:
             self._error(
@@ -356,7 +356,7 @@ class RelNotesHandler:
                 relnote = RelNote(**relnote_spec)
             except (RelNoteInvalidType, RelNoteNoTicket) as exc:
                 self._error(
-                    f"Faced an issue while parsing `{relnote_spec}`: " f"{str(exc)}."
+                    f"Faced an issue while parsing `{relnote_spec}`: {str(exc)}."
                 )
             if relnote:
                 relnote_mapping[relnote.type].append(relnote)
@@ -548,7 +548,6 @@ class ChangelogHandler:
         Release notes property that creates a list with all release notes values.
         """
         if self._release_notes is None:
-
             self._release_notes = (
                 RelNotesHandler(
                     directory=self.directory,
