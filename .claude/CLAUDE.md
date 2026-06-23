@@ -6,10 +6,10 @@ Barman (Backup and Recovery Manager) - an enterprise/internal fork for PostgreSQ
 
 ## Development Environment
 
-- **Testing**: `tox -e py -- tests/test_file.py -v` (use `-k pattern` to filter tests)
-- **Formatting**: `tox -e black` (auto-formats with black)
-- **Linting**: `tox -e flake8` (requires Python 3.7, may not be available locally)
-- **Local testing note**: `psycopg2` requires libpq development headers to build from source, which may not be available locally — temporarily swap to `psycopg2-binary` in `setup.py` when running tox, as it embeds the required libraries in the wheel. Don't commit the change
+- **Testing**: `uv run pytest tests/test_file.py -v` (use `-k pattern` to filter tests)
+- **Formatting**: `uv run ruff format .` (auto-formats with ruff)
+- **Linting**: `uv run ruff check .` (lint with ruff)
+- **Local testing note**: `psycopg2` requires libpq development headers to build from source, which may not be available locally — temporarily swap to `psycopg2-binary` in `pyproject.toml` under `[project] dependencies`, as it embeds the required libraries in the wheel. Don't commit the change
 
 ## Branch & Commit Conventions
 

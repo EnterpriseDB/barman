@@ -58,21 +58,13 @@ always use `git rebase` instead of `git merge` to incorporate changes from `inte
 
 ### Prerequisites
 
-- Python 3.8+ (Python 3.9 is recommended for development purposes and full `tox` compatibility)
+- Python 3.12+
 - `git` with SSH access to `EnterpriseDB/barman-internal`
-- `tox` for running tests, linters, and documentation builds
+- [`uv`](https://docs.astral.sh/uv/getting-started/installation/) for managing
+  dependencies, running tests, and documentation builds
 
-It is strongly suggested to use `pyenv` to manage Python versions and a virtual
-environment for day-to-day development.
-
-Install `pyenv` following the instructions at
-<https://github.com/pyenv/pyenv?tab=readme-ov-file#getting-pyenv>, then install and
-activate the recommended Python version:
-
-```bash
-pyenv install 3.9.x
-pyenv local 3.9.x
-```
+Install `uv` following the official instructions. uv manages the Python version
+automatically based on the project's `requires-python` constraint.
 
 ### Cloning the Repository
 
@@ -134,20 +126,17 @@ Signed commits appear as **Verified** on GitHub.
 
 ### Installing Dependencies
 
-Create and activate a virtual environment using the `pyenv-virtualenv` plugin, then install development dependencies:
+Install all production and development dependencies using `uv`:
 
 ```bash
-pyenv virtualenv 3.9.x barman-dev
-pyenv local barman-dev
-pip install -e .
-pip install -r tests/requirements_dev.txt
+uv sync --locked --all-extras
 ```
 
-Install `tox` globally or in the virtual environment:
-
-```bash
-pip install tox
-```
+This creates a virtual environment at `.venv/` and installs all production
+and development dependencies (test, docs, and tooling) from the locked
+`uv.lock` file. `--all-extras` ensures all optional dependencies (cloud
+providers, compression, etc.) are available when running the full test
+suite. `--locked` prevents unintended changes to `uv.lock`.
 
 ---
 
@@ -158,10 +147,11 @@ barman/
 ├── .github/
 │   ├── workflows/          # CI/CD workflows (linting, tests, packaging, docs)
 │   └── internal/           # Internal automation scripts and actions
-├── barman/                 # Main source code
-│   ├── clients/            # CLI tools (cloud backup, WAL archive/restore, etc.)
-│   ├── cloud_providers/    # Cloud provider integrations (AWS, Azure, GCS)
-│   └── storage/            # Storage abstraction layer
+├── src/
+│   └── barman/             # Main source code
+│       ├── clients/        # CLI tools (cloud backup, WAL archive/restore, etc.)
+│       ├── cloud_providers/ # Cloud provider integrations (AWS, Azure, GCS)
+│       └── storage/        # Storage abstraction layer
 ├── docs/                   # Sphinx documentation source
 │   ├── contributor_guide/  # Contributor documentation
 │   ├── user_guide/         # User-facing documentation
@@ -174,10 +164,10 @@ barman/
 ├── tests/                  # Unit tests
 │   ├── conftest.py         # Shared pytest fixtures
 │   ├── testing_helpers.py  # Shared test helpers (build_backup_manager, etc.)
-│   └── test_*.py           # Test modules mirroring barman/ structure
-├── setup.py                # Package setup
-├── setup.cfg               # Package metadata and tool configuration
-└── tox.ini                 # tox environment definitions
+│   └── test_*.py           # Test modules mirroring src/barman/ structure
+├── pyproject.toml          # Package metadata, dependencies, and tool configuration
+├── uv.lock                 # Locked dependency graph (committed, do not edit manually)
+└── tox.ini                 # Legacy tox environments (linters, docs, coverage)
 ```
 
 ---
@@ -228,7 +218,7 @@ approach. When in doubt: `python -c "import this"`.
 
 Specific rules:
 
-- Line length is **88 characters**, enforced by `black`.
+- Line length is **88 characters**, enforced by `ruff format`.
 - Prefix internal/private class attributes and methods with `_`.
 - Avoid code duplication — extract helper methods when the same logic appears in
   multiple places.
@@ -285,7 +275,7 @@ You should push your branch and open a **Draft PR** almost immediately after
 starting work. Before moving the PR to **Ready for Review**, make sure that:
 
 - All unit tests pass locally
-- The code is formatted (`tox -e black`) and linted (`tox -e flake8`)
+- The code is formatted and linted (`uv run ruff format . && uv run ruff check .`)
 - The PR has a meaningful title and description
 - The description includes `References: BAR-XXXX`
 - A release note exists at `release_notes/bar-XXXX.yaml` (except for internal or
@@ -382,18 +372,18 @@ Fill in `Actual Developer Days` when the work is complete.
 
 ## Running Unit Tests
 
-Tests use `pytest` via `tox`. The test suite follows the **Given-When-Then** BDD style
+Tests use `pytest` via `uv`. The test suite follows the **Given-When-Then** BDD style
 with inline comments (`# GIVEN`, `# WHEN`, `# THEN`).
 
 ```bash
 # Run the full test suite
-tox -e py -- tests/
+uv run pytest tests/
 
 # Run a specific test file
-tox -e py -- tests/test_backup.py -v
+uv run pytest tests/test_backup.py -v
 
 # Filter tests by name pattern
-tox -e py -- tests/ -k "test_keyboard_interrupt"
+uv run pytest tests/ -k "test_keyboard_interrupt"
 
 # Run with coverage report
 tox -e coverage
@@ -418,7 +408,8 @@ suite:
 ### Troubleshooting
 
 If `psycopg2` fails to build from source locally due to missing `libpq` development
-headers, temporarily replace it with `psycopg2-binary` in `setup.py` at line 46:
+headers, temporarily replace it with `psycopg2-binary` in `pyproject.toml` under
+`[project] dependencies`:
 
 ```python
 # Before (original)
@@ -435,16 +426,19 @@ headers, temporarily replace it with `psycopg2-binary` in `setup.py` at line 46:
 ## Running Linters
 
 ```bash
-# Auto-format with black
-tox -e black
+# Auto-format with ruff
+uv run ruff format .
 
-# Run flake8 linter (requires Python 3.7)
-tox -e flake8
+# Run ruff linter
+uv run ruff check .
+
+# Fix auto-fixable issues
+uv run ruff check --fix .
 ```
 
-The `flake8` configuration is defined in `tox.ini`. It enforces copyright headers,
-ignores line-length beyond 88 characters (handled by `black`), and checks for common
-errors and style issues.
+The `ruff` configuration is defined in `pyproject.toml` under `[tool.ruff]`. It
+enforces copyright headers, line length of 88 characters, and checks for common
+errors, style issues, and import ordering.
 
 ---
 

@@ -189,7 +189,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
       * `AUTHORS`.
       * `README.rst`.
-      * Metadata in `setup.py`
+      * Metadata in `pyproject.toml`
 
    4. Commit changes and push to `origin prepare-release/3.12.0`
 

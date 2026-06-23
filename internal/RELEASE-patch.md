@@ -221,13 +221,13 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
       git checkout -b prepare-release/3.12.1
       ```
 
-   2. Update the version, date and docs in the repo. This step performs the actions
-      taken by the `internal/set-version.sh` script, which is not available in the
-      release branch:
+   2. Update the version, date and docs in the repo. This step replicates the actions
+      taken by the `internal/set-version.sh` script, which cannot be used directly on
+      release branches because it validates that the branch tip matches `internal`:
 
       ```bash
-      # adjust the version in the version module, e.g. 3.12.1
-      sed -i -e "s/__version__ = .*/__version__ = \"3.12.1\"/" barman/version.py
+      # adjust the version in pyproject.toml, e.g. 3.12.1
+      uv version --locked 3.12.1
 
       # build the man pages
       # adjust the date as needed
@@ -236,7 +236,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
           bash -c "git config --global --add safe.directory /data && tox -e docs -- man"
 
       # stage changes
-      git add docs/_build/man barman/version.py
+      git add docs/_build/man pyproject.toml
 
       # commit changes
       # adjust version as needed
@@ -247,7 +247,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
       * `AUTHORS`.
       * `README.rst`.
-      * Metadata in `setup.py`
+      * Metadata in `pyproject.toml`
 
    4. Commit changes and push to `origin prepare-release/3.12.1`
 
