@@ -447,7 +447,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git rebase origin/master
 
    # push the rebased public/master to the public repo
-   git push public master
+   git push public public-master:master
    ```
 
    Note: the `master` branch is protected and requires and admin or code owner to accept

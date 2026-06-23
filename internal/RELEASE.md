@@ -392,7 +392,7 @@ workflows on the release tag, e.g. `release/3.12.1`.
    git rebase origin/master
 
    # push the rebased public/master to the public repo
-   git push public master
+   git push public public-master:master
    ```
 
    Note: the `master` branch is protected and requires and admin or code owner to accept
