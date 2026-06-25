@@ -166,8 +166,7 @@ barman/
 │   ├── testing_helpers.py  # Shared test helpers (build_backup_manager, etc.)
 │   └── test_*.py           # Test modules mirroring src/barman/ structure
 ├── pyproject.toml          # Package metadata, dependencies, and tool configuration
-├── uv.lock                 # Locked dependency graph (committed, do not edit manually)
-└── tox.ini                 # Legacy tox environments (linters, docs, coverage)
+└── uv.lock                 # Locked dependency graph (committed, do not edit manually)
 ```
 
 ---
@@ -386,7 +385,7 @@ uv run pytest tests/test_backup.py -v
 uv run pytest tests/ -k "test_keyboard_interrupt"
 
 # Run with coverage report
-tox -e coverage
+uv run pytest --cov src/barman --cov-report term-missing tests/
 ```
 
 ### Key Test Helpers
@@ -447,11 +446,11 @@ errors, style issues, and import ordering.
 Documentation is built with Sphinx from the `docs/` directory.
 
 ```bash
-# Build HTML and man pages
-tox -e docs
+# Build HTML docs
+uv run --locked --all-extras --no-dev --group docs make -C docs html
 
 # Clean build artifacts
-tox -e docs-clean
+make -C docs clean
 ```
 
 To visualize the HTML output locally after building:

@@ -233,7 +233,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
       # adjust the date as needed
       docker run --rm --volume "$(pwd)":/data --env SPHINX_BUILD_DATE="Mar 17, 2025" \
           -w="/data" "ghcr.io/enterprisedb/barman/barman-sphinx:latest" \
-          bash -c "git config --global --add safe.directory /data && tox -e docs -- man"
+          bash -c "git config --global --add safe.directory /data && uv run --locked --all-extras --no-dev --group docs make -C docs man"
 
       # stage changes
       git add docs/_build/man pyproject.toml
