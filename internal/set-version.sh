@@ -131,9 +131,9 @@ uv version --locked "${release_version}"
 # shellcheck disable=SC3014
 if [ "$DOCKER" = true ]
   then
-    docker run --rm --volume "$(pwd)":/data --env SPHINX_BUILD_DATE="$release_date" -w="/data" "$DIMAGE" bash -c "git config --global --add safe.directory /data  && tox -e docs -- man"
+    docker run --rm --volume "$(pwd)":/data --env SPHINX_BUILD_DATE="$release_date" -w="/data" "$DIMAGE" bash -c "git config --global --add safe.directory /data && uv run --locked --no-dev --group docs make -C docs man"
 else
-    SPHINX_BUILD_DATE="$release_date" tox -e docs -- man
+    SPHINX_BUILD_DATE="$release_date" uv run --locked --no-dev --group docs make -C docs man
 fi
 
 git add docs/_build/man \

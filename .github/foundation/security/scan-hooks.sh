@@ -6,8 +6,8 @@ if [ "${FS_SCANNER}" = "blackduck" ]; then
     case "${FS_SCANNER_STAGE}" in
     "pre")
         echo "Setup for BlackDuck pre stage"
-        # Python 3.12 and uv are on PATH, set up by actions/setup-python and
-        # astral-sh/setup-uv in the workflow before this hook runs.
+        # Python and uv are on PATH, set up by astral-sh/setup-uv in the
+        # workflow before this hook runs.
         # configure synopsys detect to use the virtualenv
         py_v=$(which python)
         uv_v=$(which uv)
@@ -45,15 +45,14 @@ if [ "${FS_SCANNER}" = "sonarqube" ]; then
 
             echo "Create coverage report"
             mkdir -p coverage-reports
-            # Python 3.12 and uv are on PATH, set up by actions/setup-python and
-            # astral-sh/setup-uv in the workflow before this hook runs.
-            # Install barman and all optional dependencies pinned to uv.lock.
-            # pytest-cov is not in the lock file so it is installed separately.
+            # Python and uv are on PATH, set up by astral-sh/setup-uv in the
+            # workflow before this hook runs.
+            # Install barman, all optional dependencies, and dev dependencies
+            # (including pytest-cov) pinned to uv.lock.
             uv sync --locked --all-extras
-            uv run --with pytest-cov \
-                pytest --cov src/barman \
-                       --cov-report xml:coverage-reports/coverage.xml \
-                       --junitxml=coverage-reports/results.xml
+            uv run pytest --cov src/barman \
+                          --cov-report xml:coverage-reports/coverage.xml \
+                          --junitxml=coverage-reports/results.xml
             ;;
         "post")
             echo "Nothing to do for SQ post stage"
