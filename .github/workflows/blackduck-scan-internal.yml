@@ -31,7 +31,7 @@ on:
       ref:
         description: "Branch to scan"
         required: true
-        default: "internal"
+        default: "REL_3_X_internal"
 
 jobs:
   Blackduck-Scan:

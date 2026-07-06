@@ -6,9 +6,7 @@ name: Linters (internal)
 on:
   pull_request:
     branches:
-      - master
-      - internal
-      - "REL_[0-9]+_[0-9]+_STABLE"
+      - REL_3_X_internal
     types:
       - opened
       - edited
@@ -19,9 +17,7 @@ on:
 
   push:
     branches:
-      - master
-      - internal
-      - "REL_[0-9]+_[0-9]+_STABLE"
+      - REL_3_X_internal
 
   schedule:
     # Lint code base every Monday 12:00 am. The idea here is to catch possible
@@ -32,7 +28,7 @@ on:
     inputs:
       source-ref:
         description: Source code branch/ref name
-        default: internal
+        default: REL_3_X_internal
         required: true
         type: string
 

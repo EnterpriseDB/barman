@@ -17,7 +17,7 @@ on:
         description: |
           Git ref to check out in the 'barman-testing' repository, from which we fetch
           the actions to run the integration tests with pytest.
-        default: master
+        default: REL_3_X_master
         required: true
         type: string
 
@@ -93,7 +93,7 @@ env:
 
   # Normalize arguments independent of the event which triggered the workflow.
   BARMAN_INTERNAL_REF: ${{ github.ref }}
-  BARMAN_TESTING_REF: ${{ inputs.barman-testing-ref || 'master' }}
+  BARMAN_TESTING_REF: ${{ inputs.barman-testing-ref || 'REL_3_X_master' }}
   PARALLEL_EXECUTION: true
   DISTRO: ${{ inputs.distro || 'all' }}
   POSTGRES_FLAVOUR: ${{ inputs.postgres-flavour || 'all' }}

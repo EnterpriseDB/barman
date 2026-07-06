@@ -4,14 +4,10 @@ name: CI (internal)
 on:
   pull_request:
     branches:
-      - master
-      - internal
-      - 'REL_[0-9]+_[0-9]+_STABLE'
+      - REL_3_X_internal
   push:
     branches:
-      - master
-      - internal
-      - 'REL_[0-9]+_[0-9]+_STABLE'
+      - REL_3_X_internal
 
 jobs:
   unit-tests:

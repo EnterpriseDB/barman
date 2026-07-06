@@ -19,7 +19,7 @@ on:
           and as head for the PR that will be created after applying changes.
         required: true
         type: string
-        default: internal
+        default: REL_3_X_internal
 
 env:
   SOURCE_REPO_PATH: source_repo
@@ -61,7 +61,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v6
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
       - name: Install dependencies
         run: |
@@ -97,6 +97,6 @@ jobs:
           head: ${{ env.RELNOTES_BRANCH }}
           repo: ${{ github.repository }}
           base: ${{ inputs.base_branch }}
-          pr_title: 'Automated merge of release note YAML files for ${{ inputs.version }}'
+          pr_title: "Automated merge of release note YAML files for ${{ inputs.version }}"
           git_pre_action: force-push
-          pr_labels: 'port-to-master'
+          pr_labels: "port-to-master"

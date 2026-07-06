@@ -13,8 +13,7 @@ on:
       - "*main*"
       - "*master*"
       - "*STABLE*"
-      - "internal"
-      - "REL_[0-9]+_[0-9]+_STABLE"
+      - "REL_3_X_internal"
   pull_request:
     types: [opened, synchronize, reopened]
     branches:
@@ -24,7 +23,7 @@ on:
       ref:
         description: "Branch to scan"
         required: true
-        default: "internal"
+        default: "REL_3_X_internal"
 
 jobs:
   SonarQube-Scan:

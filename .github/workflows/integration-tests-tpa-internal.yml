@@ -10,7 +10,7 @@ on:
   schedule:
     # Run integration tests every Monday at midnight UTC. That should be enough to catch
     # any issues.
-    - cron: '0 0 * * 1'
+    - cron: "0 0 * * 1"
 
   workflow_dispatch:
     inputs:
@@ -34,7 +34,7 @@ on:
         description: |
           Git ref to check out in the 'barman-testing' repository, from which we fetch
           the actions to run the integration tests with TPA.
-        default: master
+        default: REL_3_X_master
         required: true
         type: string
 
@@ -93,7 +93,7 @@ env:
   # Normalize arguments independent of the event which triggered the workflow.
   EDB_REPOSITORY: ${{ inputs.edb-repository || 'dev' }}
   BARMAN_VERSION: ${{ inputs.barman-version || null }}
-  BARMAN_TESTING_REF: ${{ inputs.barman-testing-ref || 'master' }}
+  BARMAN_TESTING_REF: ${{ inputs.barman-testing-ref || 'REL_3_X_master' }}
   DISTRO: ${{ inputs.distro || 'all' }}
   DISTRO_VERSION: ${{ inputs.distro-version || 'latest' }}
   POSTGRES_FLAVOUR: ${{ inputs.postgres-flavour || 'all' }}

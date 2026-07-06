@@ -5,7 +5,7 @@ name: Auto port PR to master
 on:
     pull_request:
         branches:
-            - internal
+            - REL_3_X_internal
         types: ["closed"]
 
     workflow_dispatch:
@@ -24,7 +24,7 @@ jobs:
             - name: Autoport PR to master
               uses: kiegroup/git-backporting@main
               with:
-                  target-branch: master
+                  target-branch: REL_3_X_master
                   pull-request: ${{ github.event.pull_request.url }}
                   auth: ${{ secrets.GH_SLONIK }}
                   no-squash: true
@@ -58,7 +58,7 @@ jobs:
             - name: Manual Autoport PR to master
               uses: kiegroup/git-backporting@main
               with:
-                  target-branch: master
+                  target-branch: REL_3_X_master
                   pull-request: https://api.github.com/repos/EnterpriseDB/barman-internal/pulls/${{ inputs.pr-number }}
                   auth: ${{ secrets.GH_SLONIK }}
                   no-squash: true

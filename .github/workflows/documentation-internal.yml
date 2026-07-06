@@ -5,13 +5,13 @@ on:
     inputs:
       barman-ref:
         description: Barman branch/ref name for building docs
-        default: internal
+        default: REL_3_X_internal
         required: false
         type: string
 
       workflows-ref:
         description: Barman branch/ref name with workflows for publishing docs
-        default: internal
+        default: REL_3_X_internal
         required: false
         type: string
 
@@ -19,13 +19,13 @@ on:
     inputs:
       barman-ref:
         description: Barman branch/ref name for building docs
-        default: internal
+        default: REL_3_X_internal
         required: false
         type: string
 
       workflows-ref:
         description: Barman branch/ref name with workflows for publishing docs
-        default: internal
+        default: REL_3_X_internal
         required: false
         type: string
 

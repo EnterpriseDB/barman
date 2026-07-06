@@ -3,9 +3,7 @@ name: Foundation packaging workflow
 on:
   pull_request:
     branches:
-      - master
-      - internal
-      - "REL_[0-9]+_[0-9]+_STABLE"
+      - REL_3_X_internal
 
     types:
       - opened
@@ -15,21 +13,19 @@ on:
 
   push:
     branches:
-      - master
-      - internal
-      - "REL_[0-9]+_[0-9]+_STABLE"
+      - REL_3_X_internal
 
   workflow_dispatch:
     inputs:
       barman-ref:
         description: Barman branch/ref name
-        default: internal
+        default: REL_3_X_internal
         required: true
         type: string
 
       packaging-ref:
         description: Barman packaging branch/ref name
-        default: master
+        default: REL_3_X_master
         required: true
         type: string
 
@@ -86,7 +82,7 @@ env:
   FOUNDATION: "1"
   foundation_packaging_revision: "1"
   BARMAN_REF: ${{ inputs.barman-ref || github.ref }}
-  PACKAGING_REF: ${{ inputs.packaging-ref || 'master' }}
+  PACKAGING_REF: ${{ inputs.packaging-ref || 'REL_3_X_master' }}
 
 jobs:
   prepare:
@@ -585,7 +581,7 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           pattern: builds-*
-          merge-multiple: 'true'
+          merge-multiple: "true"
           path: packages
 
       - name: Extract builds

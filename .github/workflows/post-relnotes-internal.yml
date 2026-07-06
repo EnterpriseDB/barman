@@ -12,7 +12,7 @@ on:
           from, and as head for the PR that will be created after applying changes.
         required: true
         type: string
-        default: internal
+        default: REL_3_X_internal
 
       packaging-ref:
         description: >
@@ -20,7 +20,7 @@ on:
           from, and as head for the PR that will be created after applying changes.
         required: true
         type: string
-        default: master
+        default: REL_3_X_master
 
       user-to-sign:
         description: Git user name to add to the changelog.
@@ -36,15 +36,15 @@ on:
 
   pull_request:
     branches:
-      - internal
+      - REL_3_X_internal
     types: ["closed"]
 
 env:
   SOURCE_REPO_PATH: source_repo
-  BASE_BRANCH: ${{ inputs.barman-ref || 'internal' }}
+  BASE_BRANCH: ${{ inputs.barman-ref || 'REL_3_X_internal' }}
 
   PKG_REPO_PATH: packaging
-  PACKAGING_REF: ${{ inputs.packaging-ref || 'master' }}
+  PACKAGING_REF: ${{ inputs.packaging-ref || 'REL_3_X_master' }}
 
   BARMAN_SITE_REPO_PATH: barman-site
   BARMAN_SITE_REF: main
@@ -178,7 +178,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v6
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
       - name: Install dependencies
         run: |
@@ -251,9 +251,9 @@ jobs:
           head: ${{ env.RELNOTES_BRANCH_PREFIX }}/${{ env.RELEASE_VERSION }}
           repo: ${{ github.repository }}
           base: ${{ env.BASE_BRANCH }}
-          pr_title: 'Automated update of release notes for ${{ env.RELEASE_VERSION }}'
+          pr_title: "Automated update of release notes for ${{ env.RELEASE_VERSION }}"
           git_pre_action: force-push
-          pr_labels: 'port-to-master'
+          pr_labels: "port-to-master"
 
       # This step will create a PR if one does not exist yet, otherwise update
       # an existing PR with a force push.
@@ -266,9 +266,9 @@ jobs:
           head: ${{ env.CHANGELOGS_BRANCH_PREFIX }}/${{ env.RELEASE_VERSION }}
           repo: EnterpriseDB/barman-packaging
           base: ${{ env.PACKAGING_REF }}
-          pr_title: 'Automated update of changelogs for ${{ env.RELEASE_VERSION }}'
+          pr_title: "Automated update of changelogs for ${{ env.RELEASE_VERSION }}"
           git_pre_action: force-push
-          pr_labels: 'automated pr'
+          pr_labels: "automated pr"
 
       # This step will create a PR if one does not exist yet, otherwise update
       # an existing PR with a force push.
@@ -281,6 +281,6 @@ jobs:
           head: release/${{ env.RELEASE_VERSION }}
           repo: EnterpriseDB/barman.github.io
           base: ${{ env.BARMAN_SITE_REF }}
-          pr_title: 'Automated update of Barman site for ${{ env.RELEASE_VERSION }}'
+          pr_title: "Automated update of Barman site for ${{ env.RELEASE_VERSION }}"
           git_pre_action: force-push
-          pr_labels: 'automated pr'
+          pr_labels: "automated pr"
