@@ -50,8 +50,18 @@ jobs:
           password: ${{ secrets.GH_SLONIK }}
       - name: Get docker image name and tag (SPHINX_IMAGE)
         run: |
+          # The tag is the Barman major version (e.g. 3, 4), not a Debian
+          # release codename. This lets each release branch pin/rebuild its
+          # own Sphinx image independently -- e.g. if docs/Dockerfile
+          # changes on a future major version's branch, older branches keep
+          # using their already-published image instead of picking up
+          # unrelated changes. A fixed codename tag (previously "trixie")
+          # doesn't get this: once published, `docker pull` always succeeds
+          # against it, so the "Build and push docker image if pull failed"
+          # step below never re-runs even after docs/Dockerfile changes,
+          # silently leaving every branch on that same stale image forever.
           # shellcheck disable=SC2086
-          echo "SPHINX_IMAGE=ghcr.io/enterprisedb/barman/barman-sphinx:trixie" >> $GITHUB_ENV
+          echo "SPHINX_IMAGE=ghcr.io/enterprisedb/barman/barman-sphinx:3" >> $GITHUB_ENV
         shell: bash
       - name: Pull docker image if available
         id: pull-docker-image
