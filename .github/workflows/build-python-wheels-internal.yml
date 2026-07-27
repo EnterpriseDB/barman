@@ -1,9 +1,10 @@
 ---
 name: Build and publish Python wheels for s390x/ppc64le
 
-# Only builds grpcio today (the only pinned dependency without prebuilt
-# wheels for these arches), but named generically so future packages can
-# be added without renaming. Runs on uv.lock changes and manual dispatch.
+# Builds the pinned dependencies that have no prebuilt wheel for these
+# arches: grpcio (s390x and ppc64le) and cryptography (s390x only --
+# ppc64le already has a real PyPI wheel). Runs on uv.lock changes and
+# manual dispatch.
 #
 # No schedule trigger: GitHub only picks up `schedule` from the workflow
 # file on the default branch, and this file only exists on REL_3_X_internal
@@ -46,11 +47,10 @@ env:
 
 jobs:
   check:
-    name: Parse grpcio version and check registry
+    name: Parse pinned versions and check registry
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
-      grpcio-version: ${{ steps.parse.outputs.grpcio-version }}
       needs-build: ${{ steps.check-registry.outputs.needs-build }}
       matrix: ${{ steps.check-registry.outputs.matrix }}
     steps:
@@ -65,53 +65,51 @@ jobs:
         with:
           enable-cache: true
 
-      - name: Parse grpcio version from uv.lock
-        id: parse
-        run: |
-          set -euo pipefail
-          echo "::group::Parse grpcio version from uv.lock"
-          # `uv tree` reads the resolved lockfile instead of regexing the
-          # raw TOML. --locked asserts uv.lock matches pyproject.toml
-          # without re-resolving. pipefail is needed so a missing "grpcio"
-          # (grep finds nothing) still fails the step. -m1 stops grep at
-          # the first match, so a stray second "grpcio v..." line (e.g. if
-          # uv ever prints the subtree root twice) can't turn $VERSION into
-          # a multi-line value and corrupt $GITHUB_OUTPUT.
-          VERSION=$(uv tree --locked --no-dev --package grpcio -q | grep -m1 -oP '(?<=grpcio\sv)[^\s]*')
-          echo "grpcio-version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "Pinned grpcio version: ${VERSION}"
-          echo "::endgroup::"
-
       - name: Install Cloudsmith CLI
         uses: cloudsmith-io/cloudsmith-cli-action@v2
         with:
           api-key: ${{ env.CLOUDSMITH_API_KEY }}
+
+
       - name: Check if wheels already exist in edb-python-internal
         id: check-registry
         run: |
           set -euo pipefail
           echo "::group::Check if wheels already exist in edb-python-internal"
-          VERSION="${{ steps.parse.outputs.grpcio-version }}"
-          # Query each target architecture separately rather than taking a
-          # combined count of "name:grpcio version:X" >= 2: a raw count
-          # can't tell an s390x + ppc64le pair apart from e.g. two sdist
-          # entries, and could skip the build if only one target wheel is
-          # actually missing.
-          #
-          # Each arch is built against the oldest EL release it needs to
-          # support, since a wheel's glibc floor is fixed by its build
-          # environment and only works upward from there (manylinux_2_28
-          # runs fine on newer glibc, not the reverse). ppc64le RPMs are
-          # published down to EL8 (glibc 2.28) and SLES 15 SP7, so it's
-          # built on EL8. s390x RPMs only go down to EL9 (glibc 2.34), so
-          # EL9 is both the floor and the build environment.
+          # package arch manylinux_tag build_distro_version. Each arch is
+          # built against the oldest EL release it needs to support, since
+          # a wheel's glibc floor is fixed by its build environment and
+          # only works upward from there (manylinux_2_28 runs fine on
+          # newer glibc, not the reverse). ppc64le RPMs are published down
+          # to EL8 (glibc 2.28) and SLES 15 SP7, so it's built on EL8.
+          # s390x RPMs only go down to EL9 (glibc 2.34), so EL9 is both the
+          # floor and the build environment. cryptography already has a
+          # real PyPI wheel for ppc64le, so only its s390x combo is listed.
+          TARGETS=(
+            "grpcio s390x manylinux_2_34_s390x 9"
+            "grpcio ppc64le manylinux_2_28_ppc64le 8"
+            "cryptography s390x manylinux_2_34_s390x 9"
+          )
+
+          # `uv tree` reads the resolved lockfile instead of regexing the
+          # raw TOML. --locked asserts uv.lock matches pyproject.toml
+          # without re-resolving. Each package's version is parsed once
+          # even though it may appear in multiple TARGETS entries (grpcio
+          # above). -m1 stops grep at the first match, so a stray second
+          # "<package> v..." line can't turn $VERSION into a multi-line
+          # value and corrupt $GITHUB_OUTPUT.
+          declare -A VERSIONS
           NEEDS_BUILD=false
           MATRIX_ENTRIES=()
-          for ARCH in s390x ppc64le; do
-            case "${ARCH}" in
-              s390x) TAG=manylinux_2_34_s390x; BUILD_DISTRO_VERSION=9 ;;
-              ppc64le) TAG=manylinux_2_28_ppc64le; BUILD_DISTRO_VERSION=8 ;;
-            esac
+          for TARGET in "${TARGETS[@]}"; do
+            read -r PACKAGE ARCH TAG BUILD_DISTRO_VERSION <<< "${TARGET}"
+
+            if [ -z "${VERSIONS[${PACKAGE}]+x}" ]; then
+              VERSIONS[${PACKAGE}]=$(uv tree --locked --no-dev --package "${PACKAGE}" -q | grep -m1 -oP "(?<=${PACKAGE}\sv)[^\s]*")
+              echo "Pinned ${PACKAGE} version: ${VERSIONS[${PACKAGE}]}"
+            fi
+            VERSION="${VERSIONS[${PACKAGE}]}"
+
             # is_sync_completed filters out wheels still processing on
             # Cloudsmith's side, which can't actually be installed yet --
             # otherwise a later consumer could race against an unfinished
@@ -120,7 +118,7 @@ jobs:
             # payload (bad auth, missing repo, ...) instead of results, so
             # surface it instead of failing on a bare KeyError.
             RESPONSE=$(cloudsmith list packages enterprisedb/edb-python-internal \
-              -q "name:grpcio version:${VERSION} architecture:${ARCH} format:python" \
+              -q "name:${PACKAGE} version:${VERSION} architecture:${ARCH} format:python" \
               -F json)
             COUNT=$(CLOUDSMITH_RESPONSE="${RESPONSE}" python3 <<'PY'
           import sys, json, os
@@ -133,15 +131,15 @@ jobs:
           print(sum(1 for p in data if p.get("is_sync_completed")))
           PY
             )
-            echo "Found ${COUNT} synced grpcio==${VERSION} wheel(s) for ${ARCH}"
+            echo "Found ${COUNT} synced ${PACKAGE}==${VERSION} wheel(s) for ${ARCH}"
             if [ "${COUNT}" -lt 1 ]; then
               NEEDS_BUILD=true
-              MATRIX_ENTRIES+=("{\"arch\":\"${ARCH}\",\"manylinux_tag\":\"${TAG}\",\"build_distro_version\":${BUILD_DISTRO_VERSION}}")
+              MATRIX_ENTRIES+=("{\"package\":\"${PACKAGE}\",\"version\":\"${VERSION}\",\"arch\":\"${ARCH}\",\"manylinux_tag\":\"${TAG}\",\"build_distro_version\":${BUILD_DISTRO_VERSION}}")
             fi
           done
-          # Only the missing arches go into the matrix, so a partially
+          # Only the missing combos go into the matrix, so a partially
           # published version (e.g. after a prior run failed mid-way)
-          # doesn't re-build/re-upload an arch that's already published --
+          # doesn't re-build/re-upload one that's already published --
           # which would fail on --no-republish in the upload step.
           MATRIX="[$(IFS=,; echo "${MATRIX_ENTRIES[*]}")]"
           echo "matrix=${MATRIX}" >> "$GITHUB_OUTPUT"
@@ -149,13 +147,13 @@ jobs:
             echo "Missing wheel(s): ${MATRIX}"
             echo "needs-build=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Both wheels already published. Skipping build."
+            echo "All wheels already published. Skipping build."
             echo "needs-build=false" >> "$GITHUB_OUTPUT"
           fi
           echo "::endgroup::"
 
   build:
-    name: Build grpcio ${{ needs.check.outputs.grpcio-version }} (${{ matrix.arch }})
+    name: Build ${{ matrix.package }}==${{ matrix.version }} (${{ matrix.arch }})
     needs: check
     if: needs.check.outputs.needs-build == 'true'
     # Standard GitHub runners suffice — the Foundation container/setup
@@ -165,15 +163,16 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      # Populated by the "check" job with only the arches actually missing
-      # from the registry -- see its check-registry step.
+      # Populated by the "check" job with only the (package, arch) combos
+      # actually missing from the registry -- see its check-registry step.
       matrix:
         include: ${{ fromJson(needs.check.outputs.matrix) }}
     # Job-level for the same ordering reason as CLOUDSMITH_TOKEN above:
-    # both are read inside the "Build and repair grpcio wheel"
-    # container/execute step.
+    # both are read inside the "Build and repair wheel" container/execute
+    # step.
     env:
-      GRPCIO_VERSION: ${{ needs.check.outputs.grpcio-version }}
+      PACKAGE: ${{ matrix.package }}
+      PACKAGE_VERSION: ${{ matrix.version }}
       MANYLINUX_TAG: ${{ matrix.manylinux_tag }}
     steps:
       - name: Checkout foundation repository
@@ -222,15 +221,29 @@ jobs:
         with:
           distro: el
           # edb-python312 provides the interpreter; edb-python312-devel
-          # provides the CPython headers needed to compile grpcio's C
-          # extension (not pulled in automatically). patchelf is NOT listed
-          # here on purpose -- see the "Build and repair grpcio wheel" step
-          # below for why.
+          # provides the CPython headers needed to compile the C/Rust
+          # extensions below (not pulled in automatically). cmake is only
+          # needed for grpcio's native build -- a harmless no-op for
+          # cryptography. patchelf is NOT listed here on purpose -- see
+          # the "Build and repair wheel" step below for why.
           # Force the content to be a JSON string so Foundation won't complain about
           # YAML parsing removing the single quotes and breaking the action.
-          packages: "'[\"gcc\", \"gcc-c++\", \"cmake\", \"openssl-devel\", \"edb-python312\", \"edb-python312-devel\"]'"
+          packages: "'[\"gcc\", \"gcc-c++\", \"cmake\", \"openssl-devel\", \"pkgconf-pkg-config\", \"edb-python312\", \"edb-python312-devel\"]'"
 
-      - name: Build and repair grpcio wheel
+      - name: Install Rust toolchain
+        if: matrix.package == 'cryptography'
+        uses: ./foundation/actions/linux/container/execute
+        with:
+          script: |
+            set -euxo pipefail
+            echo "::group::Install Rust toolchain"
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+            source "$HOME/.cargo/env"
+            rustc --version
+            cargo --version
+            echo "::endgroup::"
+
+      - name: Build and repair wheel
         uses: ./foundation/actions/linux/container/execute
         with:
           script: |
@@ -255,26 +268,39 @@ jobs:
             echo "::endgroup::"
 
             echo "::group::Build raw wheel"
-            # grpcio bundles BoringSSL, whose CPU-detection header doesn't
-            # recognize s390x/ppc64le and fails to build.
-            # GRPC_PYTHON_BUILD_SYSTEM_OPENSSL (grpcio's own build option)
-            # skips the bundled copy and links the system OpenSSL instead.
             mkdir -p /tmp/wheels /tmp/repaired
-            GRPC_PYTHON_BUILD_SYSTEM_OPENSSL=1 ${EDB_PYTHON} -m pip wheel \
-              "grpcio==${GRPCIO_VERSION}" \
-              --no-deps \
-              --no-binary grpcio \
-              -w /tmp/wheels/
+            if [ "${PACKAGE}" = "grpcio" ]; then
+              # grpcio bundles BoringSSL, whose CPU-detection header
+              # doesn't recognize s390x/ppc64le and fails to build.
+              # GRPC_PYTHON_BUILD_SYSTEM_OPENSSL (grpcio's own build
+              # option) skips the bundled copy and links the system
+              # OpenSSL instead.
+              GRPC_PYTHON_BUILD_SYSTEM_OPENSSL=1 ${EDB_PYTHON} -m pip wheel \
+                "${PACKAGE}==${PACKAGE_VERSION}" \
+                --no-deps \
+                --no-binary "${PACKAGE}" \
+                -w /tmp/wheels/
+            else
+              # cryptography's Rust build (openssl-sys) finds the system
+              # OpenSSL via pkg-config automatically -- no extra env
+              # needed, just cargo/rustc on PATH.
+              source "$HOME/.cargo/env"
+              ${EDB_PYTHON} -m pip wheel \
+                "${PACKAGE}==${PACKAGE_VERSION}" \
+                --no-deps \
+                --no-binary "${PACKAGE}" \
+                -w /tmp/wheels/
+            fi
             echo "Raw wheel:"
             ls -la /tmp/wheels/
             echo "::endgroup::"
 
             echo "::group::Repair wheel"
-            # --strip removes debug symbols from the vendored
-            # libssl/libcrypto; without it the repaired wheel balloons to
-            # ~160MB, large enough to trip Cloudsmith upload timeouts.
+            # --strip removes debug symbols from the vendored/linked
+            # libssl/libcrypto; without it the repaired wheel balloons in
+            # size, large enough to trip Cloudsmith upload timeouts.
             ${EDB_PYTHON} -m auditwheel repair \
-              /tmp/wheels/grpcio-*.whl \
+              /tmp/wheels/${PACKAGE}-*.whl \
               --plat "${MANYLINUX_TAG}" \
               --strip \
               -w /tmp/repaired/
