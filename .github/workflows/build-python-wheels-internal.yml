@@ -1,0 +1,317 @@
+---
+name: Build and publish Python wheels for s390x/ppc64le
+
+# Only builds grpcio today (the only pinned dependency without prebuilt
+# wheels for these arches), but named generically so future packages can
+# be added without renaming. Runs on uv.lock changes and manual dispatch.
+#
+# No schedule trigger: GitHub only picks up `schedule` from the workflow
+# file on the default branch, and this file only exists on REL_3_X_internal
+# (not the default branch), so a cron here would never actually fire.
+on:
+  push:
+    branches:
+      - REL_3_X_internal
+    paths:
+      - uv.lock
+  workflow_dispatch:
+
+# A push and a manual dispatch could overlap and both see the wheel
+# missing, both building/uploading it. Serialize per ref instead of
+# cancelling: this is a publish workflow, so an in-progress build/upload
+# should finish rather than get cut off.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+# Nothing here relies on the default GITHUB_TOKEN -- checkout and the
+# Foundation actions all use the custom secrets below instead. Deny
+# everything as defense in depth.
+permissions: {}
+
+env:
+  FOUNDATION_VER: ${{ vars.FOUNDATION_PACKAGING_VERSION }}
+  GITHUB_TOKEN: ${{ secrets.GH_SLONIK }}
+  # Required to connect the GitHub runner to the Tailscale VPN so it can
+  # reach the Native Executor infrastructure.
+  NATIVE_EXECUTOR_TUNNEL_LOGIN: ${{ secrets.FOUNDATION_TUNNEL_LOGIN }}
+  # CLOUDSMITH_TOKEN must be set at workflow level (not step level): it's
+  # consumed inside a container/execute step, and container/setup bakes
+  # the environment into the container at creation time, before later
+  # step-level env would be visible. CLOUDSMITH_API_KEY doesn't need this
+  # (its steps all run on the runner), but is declared alongside it since
+  # both come from the same pair of secrets.
+  CLOUDSMITH_TOKEN: ${{ secrets.CLOUDSMITH_READ_ALL }}
+  CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_WRITE_EDB_PYTHON_INTERNAL }}
+
+jobs:
+  check:
+    name: Parse grpcio version and check registry
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      grpcio-version: ${{ steps.parse.outputs.grpcio-version }}
+      needs-build: ${{ steps.check-registry.outputs.needs-build }}
+      matrix: ${{ steps.check-registry.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+          token: ${{ secrets.GH_SLONIK }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v9.0.0
+        with:
+          enable-cache: true
+
+      - name: Parse grpcio version from uv.lock
+        id: parse
+        run: |
+          set -euo pipefail
+          echo "::group::Parse grpcio version from uv.lock"
+          # `uv tree` reads the resolved lockfile instead of regexing the
+          # raw TOML. --locked asserts uv.lock matches pyproject.toml
+          # without re-resolving. pipefail is needed so a missing "grpcio"
+          # (grep finds nothing) still fails the step. -m1 stops grep at
+          # the first match, so a stray second "grpcio v..." line (e.g. if
+          # uv ever prints the subtree root twice) can't turn $VERSION into
+          # a multi-line value and corrupt $GITHUB_OUTPUT.
+          VERSION=$(uv tree --locked --no-dev --package grpcio -q | grep -m1 -oP '(?<=grpcio\sv)[^\s]*')
+          echo "grpcio-version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Pinned grpcio version: ${VERSION}"
+          echo "::endgroup::"
+
+      - name: Install Cloudsmith CLI
+        uses: cloudsmith-io/cloudsmith-cli-action@v2
+        with:
+          api-key: ${{ env.CLOUDSMITH_API_KEY }}
+      - name: Check if wheels already exist in edb-python-internal
+        id: check-registry
+        run: |
+          set -euo pipefail
+          echo "::group::Check if wheels already exist in edb-python-internal"
+          VERSION="${{ steps.parse.outputs.grpcio-version }}"
+          # Query each target architecture separately rather than taking a
+          # combined count of "name:grpcio version:X" >= 2: a raw count
+          # can't tell an s390x + ppc64le pair apart from e.g. two sdist
+          # entries, and could skip the build if only one target wheel is
+          # actually missing.
+          #
+          # Each arch is built against the oldest EL release it needs to
+          # support, since a wheel's glibc floor is fixed by its build
+          # environment and only works upward from there (manylinux_2_28
+          # runs fine on newer glibc, not the reverse). ppc64le RPMs are
+          # published down to EL8 (glibc 2.28) and SLES 15 SP7, so it's
+          # built on EL8. s390x RPMs only go down to EL9 (glibc 2.34), so
+          # EL9 is both the floor and the build environment.
+          NEEDS_BUILD=false
+          MATRIX_ENTRIES=()
+          for ARCH in s390x ppc64le; do
+            case "${ARCH}" in
+              s390x) TAG=manylinux_2_34_s390x; BUILD_DISTRO_VERSION=9 ;;
+              ppc64le) TAG=manylinux_2_28_ppc64le; BUILD_DISTRO_VERSION=8 ;;
+            esac
+            # is_sync_completed filters out wheels still processing on
+            # Cloudsmith's side, which can't actually be installed yet --
+            # otherwise a later consumer could race against an unfinished
+            # sync. A successful query always wraps results as {"data":
+            # [...]}; if "data" isn't there, the CLI printed an error
+            # payload (bad auth, missing repo, ...) instead of results, so
+            # surface it instead of failing on a bare KeyError.
+            RESPONSE=$(cloudsmith list packages enterprisedb/edb-python-internal \
+              -q "name:grpcio version:${VERSION} architecture:${ARCH} format:python" \
+              -F json)
+            COUNT=$(CLOUDSMITH_RESPONSE="${RESPONSE}" python3 <<'PY'
+          import sys, json, os
+
+          obj = json.loads(os.environ["CLOUDSMITH_RESPONSE"])
+          data = obj.get("data") if isinstance(obj, dict) else None
+          if not isinstance(data, list):
+              detail = (obj.get("detail") or obj.get("error") or obj.get("message")) if isinstance(obj, dict) else obj
+              sys.exit(f"Cloudsmith query failed: {detail}")
+          print(sum(1 for p in data if p.get("is_sync_completed")))
+          PY
+            )
+            echo "Found ${COUNT} synced grpcio==${VERSION} wheel(s) for ${ARCH}"
+            if [ "${COUNT}" -lt 1 ]; then
+              NEEDS_BUILD=true
+              MATRIX_ENTRIES+=("{\"arch\":\"${ARCH}\",\"manylinux_tag\":\"${TAG}\",\"build_distro_version\":${BUILD_DISTRO_VERSION}}")
+            fi
+          done
+          # Only the missing arches go into the matrix, so a partially
+          # published version (e.g. after a prior run failed mid-way)
+          # doesn't re-build/re-upload an arch that's already published --
+          # which would fail on --no-republish in the upload step.
+          MATRIX="[$(IFS=,; echo "${MATRIX_ENTRIES[*]}")]"
+          echo "matrix=${MATRIX}" >> "$GITHUB_OUTPUT"
+          if [ "${NEEDS_BUILD}" = "true" ]; then
+            echo "Missing wheel(s): ${MATRIX}"
+            echo "needs-build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Both wheels already published. Skipping build."
+            echo "needs-build=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "::endgroup::"
+
+  build:
+    name: Build grpcio ${{ needs.check.outputs.grpcio-version }} (${{ matrix.arch }})
+    needs: check
+    if: needs.check.outputs.needs-build == 'true'
+    # Standard GitHub runners suffice — the Foundation container/setup
+    # action detects non-amd64 architectures and connects transparently
+    # to the Native Executor infrastructure (IBM/AWS hardware).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      # Populated by the "check" job with only the arches actually missing
+      # from the registry -- see its check-registry step.
+      matrix:
+        include: ${{ fromJson(needs.check.outputs.matrix) }}
+    # Job-level for the same ordering reason as CLOUDSMITH_TOKEN above:
+    # both are read inside the "Build and repair grpcio wheel"
+    # container/execute step.
+    env:
+      GRPCIO_VERSION: ${{ needs.check.outputs.grpcio-version }}
+      MANYLINUX_TAG: ${{ matrix.manylinux_tag }}
+    steps:
+      - name: Checkout foundation repository
+        uses: actions/checkout@v7
+        with:
+          repository: EnterpriseDB/foundation-packaging
+          ref: ${{ env.FOUNDATION_VER }}
+          token: ${{ env.GITHUB_TOKEN }}
+          path: foundation
+
+      - name: Install Cloudsmith CLI
+        # Installed early since it's only used later in "Upload to
+        # edb-python-internal", which runs on this same runner after the
+        # container is destroyed.
+        uses: cloudsmith-io/cloudsmith-cli-action@v2
+        with:
+          api-key: ${{ env.CLOUDSMITH_API_KEY }}
+
+      - name: Setup container on Native Executor
+        uses: ./foundation/actions/linux/container/setup
+        with:
+          architecture: ${{ matrix.arch }}
+          # Matches the oldest EL release this arch's wheel needs to
+          # support -- see the manylinux_tag comment in check-registry
+          # above. Both versions have edb-python312 in the EDB yum repos.
+          distro: el
+          distro-version: ${{ matrix.build_distro_version }}
+          github-token: ${{ env.GITHUB_TOKEN }}
+
+      - name: Install EDB Cloudsmith repos
+        uses: ./foundation/actions/linux/install/repo/cloudsmith
+        with:
+          # edb-python312 is split across two Cloudsmith repos, neither a
+          # superset of the other: "enterprise" has ppc64le, "edb" has
+          # s390x. Both are installed to cover whichever architecture this
+          # job runs on. Uses Foundation's composite action (same one the
+          # main RPM pipeline relies on) instead of a hand-rolled
+          # curl|bash, for built-in retry/backoff.
+          # Force the content to be a JSON string so Foundation won't complain about
+          # YAML parsing removing the single quotes and breaking the action.
+          repos: "'[\"enterprise\", \"edb\"]'"
+          type: rpm
+
+      - name: Install build dependencies
+        uses: ./foundation/actions/linux/install/package
+        with:
+          distro: el
+          # edb-python312 provides the interpreter; edb-python312-devel
+          # provides the CPython headers needed to compile grpcio's C
+          # extension (not pulled in automatically). patchelf is NOT listed
+          # here on purpose -- see the "Build and repair grpcio wheel" step
+          # below for why.
+          # Force the content to be a JSON string so Foundation won't complain about
+          # YAML parsing removing the single quotes and breaking the action.
+          packages: "'[\"gcc\", \"gcc-c++\", \"cmake\", \"openssl-devel\", \"edb-python312\", \"edb-python312-devel\"]'"
+
+      - name: Build and repair grpcio wheel
+        uses: ./foundation/actions/linux/container/execute
+        with:
+          script: |
+            set -euxo pipefail
+            EDB_PYTHON=/usr/libexec/edb-python312/bin/python3
+
+            # The container's default exec user is not root, so installing
+            # into the system-managed edb-python312 site-packages needs
+            # sudo.
+            #
+            # patchelf comes from PyPI, not dnf: EL8 only has 0.12, but
+            # auditwheel needs >= 0.14 and finds it via PATH only (no way to
+            # point at a specific binary), so the old one must never be
+            # installed. PyPI's patchelf has prebuilt wheels for both arches.
+            # Its entry point lands next to the interpreter, which isn't on
+            # PATH by default -- add it explicitly. `--version` confirms the
+            # active one in the log instead of assuming it.
+            echo "::group::Install build/repair tools"
+            sudo ${EDB_PYTHON} -m pip install --quiet wheel auditwheel patchelf
+            export PATH="/usr/libexec/edb-python312/bin:${PATH}"
+            patchelf --version
+            echo "::endgroup::"
+
+            echo "::group::Build raw wheel"
+            # grpcio bundles BoringSSL, whose CPU-detection header doesn't
+            # recognize s390x/ppc64le and fails to build.
+            # GRPC_PYTHON_BUILD_SYSTEM_OPENSSL (grpcio's own build option)
+            # skips the bundled copy and links the system OpenSSL instead.
+            mkdir -p /tmp/wheels /tmp/repaired
+            GRPC_PYTHON_BUILD_SYSTEM_OPENSSL=1 ${EDB_PYTHON} -m pip wheel \
+              "grpcio==${GRPCIO_VERSION}" \
+              --no-deps \
+              --no-binary grpcio \
+              -w /tmp/wheels/
+            echo "Raw wheel:"
+            ls -la /tmp/wheels/
+            echo "::endgroup::"
+
+            echo "::group::Repair wheel"
+            # --strip removes debug symbols from the vendored
+            # libssl/libcrypto; without it the repaired wheel balloons to
+            # ~160MB, large enough to trip Cloudsmith upload timeouts.
+            ${EDB_PYTHON} -m auditwheel repair \
+              /tmp/wheels/grpcio-*.whl \
+              --plat "${MANYLINUX_TAG}" \
+              --strip \
+              -w /tmp/repaired/
+            echo "Repaired wheel:"
+            ls -la /tmp/repaired/
+            echo "::endgroup::"
+
+      - name: Copy repaired wheel from container
+        # Plain `docker cp` against $CONTAINER_NAME (exported by
+        # container/setup) -- there's no Foundation action for this
+        # direction of copy.
+        run: |
+          set -euxo pipefail
+          echo "::group::Copy repaired wheel from container"
+          mkdir -p repaired
+          docker cp "${CONTAINER_NAME}:/tmp/repaired/." repaired/
+          ls -la repaired/
+          echo "::endgroup::"
+
+      - name: Destroy container
+        if: always()
+        uses: ./foundation/actions/linux/container/destroy
+
+      - name: Upload to edb-python-internal
+        # Runs on the runner (not via container/execute) so the Cloudsmith
+        # write API key never flows into the remote container.
+        # --no-republish fails loudly on an unexpected duplicate rather
+        # than silently overwriting. --no-wait-for-sync doesn't block this
+        # step on server-side processing; the "check" job's
+        # is_sync_completed check is what guards later runs, not this flag.
+        run: |
+          set -euxo pipefail
+          echo "::group::Upload to edb-python-internal"
+          cloudsmith push python \
+            --api-key "${CLOUDSMITH_API_KEY}" \
+            --no-republish \
+            --no-wait-for-sync \
+            enterprisedb/edb-python-internal \
+            repaired/*.whl
+          echo "::endgroup::"
