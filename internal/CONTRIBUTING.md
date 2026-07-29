@@ -37,20 +37,30 @@ Changes are selectively ported to the public repository during the release proce
 
 ## Repository Branches
 
-The repository has two main long-lived branches:
+The repository has two parallel development lines. Each line has a **development
+branch**, which PRs target, and a **mirror branch**, which stages changes for the
+public [`EnterpriseDB/barman`](https://github.com/EnterpriseDB/barman) repository.
 
-- **`internal`**: The main development branch. All new work branches off from here and
-  all PRs target this branch. This is the source of truth for active development.
-- **`master`**: A staging area that continuously mirrors changes intended for the
-  public [`EnterpriseDB/barman`](https://github.com/EnterpriseDB/barman) repository.
-  When a PR targeting `internal` with the `port-to-master` label is merged, an
-  automation automatically creates an equivalent PR targeting `master`. During a
-  release, commits from `master` (barman-internal) are pushed to `master` (barman
-  public). **Never branch off `master` for development work.**
+| Line | Development branch | Mirror branch |
+| --- | --- | --- |
+| Barman 3.x (current maintenance) | `REL_3_X_internal` | `REL_3_X_master` |
+| Barman 4 | `internal` | `master` |
+
+Branch off the development branch for the line you are changing, and target that same
+branch with your PR. Note that `internal` tracks no `src/` tree, so changes to the 3.x
+source code belong on `REL_3_X_internal`.
+
+When a PR carrying the `port-to-master` label is merged, an automation creates an
+equivalent PR against that line's mirror branch — `REL_3_X_internal` → `REL_3_X_master`,
+and `internal` → `master`. During a release, commits from the mirror branch are pushed
+to the public repository. **Never branch off a mirror branch for development work.**
+
+Throughout this document, examples use `REL_3_X_internal`, the current maintenance line.
+Substitute `internal` when working on Barman 4.
 
 The only allowed merge strategy is **rebase and merge** — the repository settings
 do not allow squash and merge or merge commits. In your local development branch,
-always use `git rebase` instead of `git merge` to incorporate changes from `internal`.
+always use `git rebase` instead of `git merge` to incorporate upstream changes.
 
 ---
 
@@ -173,28 +183,42 @@ barman/
 
 ## Creating a Development Branch
 
-Always fetch the latest state of the `internal` branch before creating a new branch:
+Always fetch the latest state of your line's development branch before creating a new
+branch:
 
 ```bash
 git fetch origin
-git checkout -b dev/bar-XXXX origin/internal
+git checkout -b dev/bar-XXXX origin/REL_3_X_internal
 ```
 
 Branch names **must** follow the pattern `dev/bar-XXXX` (lowercase), where `XXXX` is
 the Jira ticket number. This naming convention allows all automation between GitHub
 and Jira to work, including moving the ticket to `Implementing` when the branch is
-pushed to the remote.
+pushed to the remote. The conventions check in CI also parses the ticket number out of
+the branch name, so a name that does not match causes it to skip — rather than fail —
+the checks on the PR description and the commit messages.
+
+> **Warning:** Have the ticket before your **first push**. The base branch of a PR can be
+> changed after the fact, but its head branch cannot, so a non-conforming branch name can
+> only be corrected by opening a new PR. While the branch is still local, renaming it and
+> adding the `References:` trailers costs two commands:
+>
+> ```bash
+> git branch -m <old-name> dev/bar-XXXX
+> git rebase origin/REL_3_X_internal \
+>   --exec 'git commit --amend --no-edit --trailer "References: BAR-XXXX."'
+> ```
 
 ---
 
 ## Keeping Your Branch Up to Date
 
-To incorporate new commits from `internal` into your development branch, use
-rebase against the remote tracking branch:
+To incorporate new commits from your line's development branch into your development
+branch, use rebase against the remote tracking branch:
 
 ```bash
 git fetch origin
-git rebase origin/internal
+git rebase origin/REL_3_X_internal
 ```
 
 Resolve any conflicts, stage the resolved files, then continue:
@@ -281,20 +305,22 @@ starting work. Before moving the PR to **Ready for Review**, make sure that:
   doc-only changes)
 - Commits are signed and logically organized
 
-> **Warning:** Always verify that the PR targets the **`internal`** branch before
-> submitting. If you accidentally opened a PR targeting `master`, you can fix it
-> by running `git rebase origin/internal` and changing the base branch of the
-> PR directly in the GitHub UI.
+> **Warning:** Always verify that the PR targets your line's **development** branch
+> before submitting — `REL_3_X_internal` for Barman 3.x, `internal` for Barman 4. If you
+> accidentally opened a PR targeting a mirror branch (`REL_3_X_master` or `master`), you
+> can fix it by rebasing onto the correct development branch and changing the base branch
+> of the PR directly in the GitHub UI.
 
 ### Steps
 
 1. Push your branch:
 
    ```bash
-   git push internal dev/bar-XXXX
+   git push origin dev/bar-XXXX
    ```
 
-2. Open a PR on `EnterpriseDB/barman-internal` targeting the **`internal`** branch.
+2. Open a PR on `EnterpriseDB/barman-internal` targeting your line's **development**
+   branch (`REL_3_X_internal` for Barman 3.x, `internal` for Barman 4).
 3. Set yourself as the **assignee**.
 4. Add `References: BAR-XXXX` in the PR description.
 5. Add the **`port-to-master`** label if the change should be included in the next
@@ -310,13 +336,18 @@ advantage of GitHub Actions before the code is ready for review. Draft PRs are l
 subject to the commit organization and release notes rules, but should still contain
 understandable, well-commented code when review is requested.
 
-### Interaction with `master`
+### Interaction with the mirror branches
 
-The `master` branch is not a target for development PRs. The `port-to-master` label
-signals that a PR's changes are intended for the public repository. When a PR is
-merged into `internal`, an automated PR is created against `master`. We immediately
-merge this automated PR (assuming the changes look equivalent). During the release
-process, we push from the internal `master` branch to the public `master` branch.
+Mirror branches are not a target for development PRs. The `port-to-master` label signals
+that a PR's changes are intended for the public repository. When a labelled PR is merged
+into a development branch, an automated PR is created against that line's mirror branch
+— `REL_3_X_internal` → `REL_3_X_master`, and `internal` → `master`. We immediately merge
+this automated PR (assuming the changes look equivalent). During the release process, we
+push from the internal mirror branch to the public repository.
+
+Do **not** apply the label to a PR that touches internal-only paths: the conventions
+check fails when `port-to-master` is combined with changes under `.github/internal`,
+`internal/`, `.claude/`, `.github/foundation`, or `.github/workflows/*-internal.yml`.
 
 ---
 
@@ -334,7 +365,7 @@ Once your PR is merged, do the following cleanup steps:
 2. **Delete your local branch:**
 
    ```bash
-   git checkout origin/internal
+   git checkout REL_3_X_internal
    git branch -d dev/bar-XXXX
    ```
 
@@ -514,8 +545,10 @@ release note. Create a YAML file at `release_notes/bar-XXXX.yaml`:
     - BAR-XXXX
 ```
 
-Valid values for `type` are defined in `release_notes/relnote.yml.template`. Common
-values are `minor_change`, `bug_fix`, and `feature`.
+Valid values for `type` are defined in `release_notes/relnote.yml.template`:
+`notable_change`, `minor_change`, `bugfix` and `breaking_change`.
 
 Release notes are **public and user-facing**. Do not reference internal class names,
-method names, or implementation details.
+method names, or implementation details. Where a change affects a command-line option,
+verify the option's spelling against the argument parser — internal keyword arguments
+are not always spelled the same way as the option they back.
