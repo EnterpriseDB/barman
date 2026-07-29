@@ -11,6 +11,34 @@ Barman (Backup and Recovery Manager) - an enterprise/internal fork for PostgreSQ
 - **Linting**: `uv run ruff check .` (lint with ruff)
 - **Local testing note**: `psycopg2` requires libpq development headers to build from source, which may not be available locally — temporarily swap to `psycopg2-binary` in `pyproject.toml` under `[project] dependencies`, as it embeds the required libraries in the wheel. Don't commit the change
 
+## Branch & PR Targeting
+
+- **3.x work targets `REL_3_X_internal`**, not `internal`. `internal` is the Barman 4 line and tracks no `src/` tree. Barman 4 work targets `internal`. Each line has a mirror branch that stages changes for the public repo: `REL_3_X_internal` → `REL_3_X_master`, `internal` → `master`
+- **Get the Jira ticket before the first push.** A PR's base branch can be changed afterwards, but its head branch cannot — a branch name that doesn't match `dev/bar-XXXX` can only be fixed by opening a new PR. While still local it's two commands:
+
+  ```bash
+  git branch -m <old-name> dev/bar-XXXX
+  git rebase origin/REL_3_X_internal \
+    --exec 'git commit --amend --no-edit --trailer "References: BAR-XXXX."'
+  ```
+
+- **`port-to-master` label**: add it for user-facing changes — it drives the auto-port PR to the mirror branch, which is how a change reaches the public repo. Never add it when the PR touches `.github/internal`, `internal/`, `.claude/`, `.github/foundation`, or `.github/workflows/*-internal.yml`; the conventions check fails on that combination. Editing this file therefore needs its own PR
+- Set yourself as assignee; open as draft while work is in progress; rebase only (rebase-and-merge is the only allowed merge strategy)
+
+## What CI Enforces
+
+The `check-conventions` job in `.github/workflows/linter-internal.yml` **fails the build** on:
+
+1. Branch name not matching `^dev/bar-(\d+)` — the ticket number is parsed out of the branch name, so a bad name also skips checks 2 and 3 rather than merely failing one. Renaming a branch therefore *activates* them; fix all three together
+2. PR description missing `References: BAR-XXXX` at the start of a line
+3. **Any** commit whose body lacks `References: BAR-XXXX` — checked per commit, not once per PR
+4. `port-to-master` present while an internal path is touched
+
+Comment-only, does **not** fail the build — don't misread the bot:
+
+- Missing release note. `validate-relnotes-internal.yml` states it "is not supposed to block the merging of a PR"; it fails only on a malformed relnote or a non-YAML file in the folder. So the check can show *pass* while its comment shows ❌
+- Missing `port-to-master` label
+
 ## Branch & Commit Conventions
 
 - Branch naming: `dev/bar-XXXX` (matching Jira ticket)
@@ -32,7 +60,10 @@ Barman (Backup and Recovery Manager) - an enterprise/internal fork for PostgreSQ
 
 ## Release Notes
 
-- Location: `release_notes/bar-XXXX.yaml`
+- Location: `release_notes/bar-XXXX.yaml` (lowercase)
+- Valid `type` values are `notable_change`, `minor_change`, `bugfix`, `breaking_change` — per `release_notes/relnote.yml.template`. Note `CONTRIBUTING.md` history listed `bug_fix` and `feature`; neither exists
+- Not required for internal-only or doc-only changes
+- Where a change affects a command-line option, verify the option's spelling against the argument parser — internal keyword arguments are not always spelled the same as the option they back (e.g. `copy_partial` backs `--partial-wal`)
 - Format:
 
   ```yaml
