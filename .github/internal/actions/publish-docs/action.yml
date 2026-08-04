@@ -20,7 +20,7 @@ runs:
   using: "composite"
   steps:
     - name: Checkout barman-docs repository
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
       with:
         repository: EnterpriseDB/barman-docs.github.io
         ref: main
