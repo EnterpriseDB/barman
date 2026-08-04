@@ -242,7 +242,7 @@ jobs:
       # in the pytest action. We avoid putting it outside of the barman-testing because
       # that causes pytest to fail by not finding our custom options in conftest.py.
       - name: Download Barman wheel
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: barman-wheel
           path: ./barman-testing/actions/pytest/barman-wheel
