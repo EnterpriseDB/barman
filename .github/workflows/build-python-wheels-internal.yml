@@ -66,7 +66,7 @@ jobs:
           enable-cache: true
 
       - name: Install Cloudsmith CLI
-        uses: cloudsmith-io/cloudsmith-cli-action@v2
+        uses: cloudsmith-io/cloudsmith-cli-action@v3.0.1
         with:
           api-key: ${{ env.CLOUDSMITH_API_KEY }}
 
@@ -187,7 +187,7 @@ jobs:
         # Installed early since it's only used later in "Upload to
         # edb-python-internal", which runs on this same runner after the
         # container is destroyed.
-        uses: cloudsmith-io/cloudsmith-cli-action@v2
+        uses: cloudsmith-io/cloudsmith-cli-action@v3.0.1
         with:
           api-key: ${{ env.CLOUDSMITH_API_KEY }}
 
