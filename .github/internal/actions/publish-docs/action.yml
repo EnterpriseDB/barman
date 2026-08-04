@@ -35,7 +35,7 @@ runs:
             exit(1)
       shell: python
     - name: Download documentation
-      uses: actions/download-artifact@v7
+      uses: actions/download-artifact@v8
       with:
         name: documentation
         path: barman-docs/static/release/${{ inputs.barman-version }}
