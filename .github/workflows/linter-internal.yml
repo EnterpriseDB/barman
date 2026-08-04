@@ -50,7 +50,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ env.SOURCE_REF }}
           # Full git history is needed to get a proper list of changed files within `super-linter`
@@ -100,7 +100,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.ref }}
@@ -109,7 +109,7 @@ jobs:
         uses: actions/setup-python@v7
 
       - name: Checkout repo-actions
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: EnterpriseDB/repo-actions
           token: ${{ env.GITHUB_TOKEN }}

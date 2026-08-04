@@ -33,7 +33,7 @@ jobs:
 
             - name: Checkout repository
               if: failure()
-              uses: actions/checkout@v6
+              uses: actions/checkout@v7
 
             - name: Create issue on failure
               if: failure()
@@ -67,7 +67,7 @@ jobs:
 
             - name: Checkout repository
               if: failure()
-              uses: actions/checkout@v6
+              uses: actions/checkout@v7
 
             - name: Create issue on manual autoport failure
               if: failure()

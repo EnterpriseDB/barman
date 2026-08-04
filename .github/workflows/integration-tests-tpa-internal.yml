@@ -119,7 +119,7 @@ jobs:
           echo "postgres-version: ${{ env.POSTGRES_VERSION }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Checkout the barman-testing repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: EnterpriseDB/barman-testing
           path: ./barman-testing
@@ -150,7 +150,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the barman-testing repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: EnterpriseDB/barman-testing
           path: ./barman-testing

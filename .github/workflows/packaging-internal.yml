@@ -100,7 +100,7 @@ jobs:
 
     steps:
       - name: Checkout foundation repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: EnterpriseDB/foundation-packaging
           ref: ${{ env.FOUNDATION_VER }}
@@ -111,7 +111,7 @@ jobs:
         uses: ./foundation/actions/get/foundation-config
 
       - name: Checkout barman source code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           path: src
@@ -185,7 +185,7 @@ jobs:
 
       - name: Checkout internal branch to retrieve missing packaging files
         if: ${{ env.INTERNAL_PACKAGING_FILES_NOT_FOUND == 'true' }}
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository }}
           ref: ${{ github.ref }}
@@ -233,7 +233,7 @@ jobs:
 
     steps:
       - name: Checkout foundation repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: EnterpriseDB/foundation-packaging
           ref: ${{ env.FOUNDATION_VER }}
@@ -247,7 +247,7 @@ jobs:
           download-path: packaging
 
       - name: Checkout barman source code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           path: src
@@ -255,7 +255,7 @@ jobs:
           token: ${{ env.GITHUB_TOKEN }}
 
       - name: Checkout barman workflows
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           path: internal-workflows
@@ -307,7 +307,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout foundation repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: EnterpriseDB/foundation-packaging
           ref: ${{ env.FOUNDATION_VER }}
@@ -469,7 +469,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout foundation repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: EnterpriseDB/foundation-packaging
           ref: ${{ env.FOUNDATION_VER }}
@@ -489,7 +489,7 @@ jobs:
           path: packages
 
       - name: Checkout foundation-test-runner repository branch/tag ${{ env.FOUNDATION_TESTRUNNER_VER }}
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: EnterpriseDB/foundation-test-runner
           ref: ${{ env.FOUNDATION_TESTRUNNER_VER }}
@@ -628,7 +628,7 @@ jobs:
       actions: write
     steps:
       - name: Checkout foundation repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: EnterpriseDB/foundation-packaging
           ref: ${{ env.FOUNDATION_VER }}

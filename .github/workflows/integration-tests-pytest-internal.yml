@@ -128,7 +128,7 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: "${{ env.BARMAN_INTERNAL_REF }}"
 
@@ -231,7 +231,7 @@ jobs:
 
     steps:
       - name: Checkout the barman-testing repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: EnterpriseDB/barman-testing
           path: ./barman-testing

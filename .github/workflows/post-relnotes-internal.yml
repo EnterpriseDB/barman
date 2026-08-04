@@ -73,7 +73,7 @@ jobs:
       date: ${{ steps.extract-version-date.outputs.date }}
     steps:
       - name: Checkout repo barman-internal
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           path: ${{ env.SOURCE_REPO_PATH }}
           ref: ${{ env.BASE_BRANCH }}
@@ -123,19 +123,19 @@ jobs:
       RELEASE_DATE: ${{ needs.get-release-version-and-date.outputs.date }}
     steps:
       - name: Checkout barman-internal git repo workflows
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           path: internal-workflows
           ref: ${{ github.ref }}
 
       - name: Checkout barman-internal git repo source code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           path: ${{ env.SOURCE_REPO_PATH }}
           ref: ${{ env.BASE_BRANCH }}
 
       - name: Checkout repo-actions git repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: EnterpriseDB/repo-actions
           path: .github/repo-actions
@@ -144,7 +144,7 @@ jobs:
 
       - name: Checkout barman-packaging git repo
         id: checkout_packaging_repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           repository: EnterpriseDB/barman-packaging
@@ -153,7 +153,7 @@ jobs:
           token: ${{ secrets.GH_SLONIK }}
 
       - name: Checkout barman.github.io git repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: EnterpriseDB/barman.github.io
           path: ${{ env.BARMAN_SITE_REPO_PATH }}

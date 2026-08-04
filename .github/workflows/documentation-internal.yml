@@ -37,7 +37,7 @@ jobs:
       documentation: ${{ steps.set-artifacts.outputs.html }}
     steps:
       - name: Checkout Barman source code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           path: src
@@ -130,7 +130,7 @@ jobs:
         env:
           RELEASE: ${{ inputs.barman-ref }}
       - name: Checkout barman source code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           path: workflows

@@ -34,19 +34,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout barman-internal git repo source code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           path: ${{ env.SOURCE_REPO_PATH }}
           ref: ${{ inputs.base_branch }}
 
       - name: Checkout barman-internal git repo workflows
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           path: internal-workflows
           ref: ${{ github.ref }}
 
       - name: Checkout repo-actions
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: EnterpriseDB/repo-actions
           path: .github/repo-actions
