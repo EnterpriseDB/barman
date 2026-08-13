@@ -348,13 +348,19 @@ jobs:
                 PYTHON=python3.9
               elif [ "$DISTRO_VERSION" == "12" ]; then
                 PYTHON=python3.11
+              elif [ "$DISTRO_VERSION" == "13" ]; then
+                PYTHON=python3.13
+                # On Debian 13 (Trixie), Python 3.13 is the default interpreter and
+                # venv support is provided by python3-venv rather than the versioned
+                # python3.13-venv package used on older distributions.
+                PYTHON_VENV_PKG=python3-venv
               elif [ "$DISTRO_VERSION" == "22.04" ]; then
                 PYTHON=python3.10
               elif [ "$DISTRO_VERSION" == "24.04" ]; then
                 PYTHON=python3.12
               fi
               sudo apt-get update
-              sudo apt-get install -y $PYTHON-venv
+              sudo apt-get install -y ${PYTHON_VENV_PKG:-${PYTHON}-venv}
             else
               PYTHON=python3
             fi
