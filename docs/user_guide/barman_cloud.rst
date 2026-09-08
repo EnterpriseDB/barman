@@ -230,7 +230,9 @@ These permissions are required for basic backup and restore operations:
    * - ``s3:CreateBucket``
      - Create the bucket if it does not exist when running ``barman-check-wal-archive``
    * - ``s3:ListBucket``
-     - List objects in the bucket, verify bucket exists (``ListObjectsV2``, ``HeadBucket``)
+     - List objects in the bucket, verify bucket exists (``ListObjectsV2``, ``HeadBucket``).
+       When running ``barman-cloud-check-wal-archive``, permission scoped to the destination
+       prefix is enough to verify bucket existence
    * - ``s3:GetObject``
      - Download backups and WAL files, check if objects exist (``GetObject``, ``HeadObject``)
    * - ``s3:PutObject``

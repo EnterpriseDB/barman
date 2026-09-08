@@ -36,6 +36,12 @@ option is used and all existing WALs are from timelines earlier than the specifi
   does not exist, the command will attempt to automatically create it before performing
   the WAL archive check.
 
+  If the ``HeadBucket`` call fails for any reason other than the bucket not existing
+  (for example, because the credentials are only allowed to list objects under the
+  destination prefix), the command falls back to a ``ListObjectsV2`` call limited to the
+  destination prefix. If this call succeeds, the bucket is considered to exist;
+  otherwise, the original ``HeadBucket`` error is reported.
+
   This is the only Barman command that performs these operations (bucket existence check
   and automatic creation).
 
