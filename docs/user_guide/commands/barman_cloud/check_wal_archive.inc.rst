@@ -36,6 +36,13 @@ option is used and all existing WALs are from timelines earlier than the specifi
   does not exist, the command will attempt to automatically create it before performing
   the WAL archive check.
 
+  ``HeadBucket`` requires the ``s3:ListBucket`` permission on the whole bucket. If the
+  call is denied, for example because the credentials are only allowed to list objects
+  under a specific prefix, the command retries with a ``ListObjectsV2`` call
+  limited to that prefix (the path in the destination URL). If this call succeeds, the
+  bucket is assumed to exist. Otherwise, the command fails with a permission denied
+  error.
+
   This is the only Barman command that performs these operations (bucket existence check
   and automatic creation).
 

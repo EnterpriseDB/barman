@@ -380,6 +380,25 @@ class S3CloudInterface(CloudInterface):
                 return False
             # Permission denied
             if error_code in ("AccessDenied", "Forbidden", "403"):
+                # HeadBucket requires bucket-wide s3:ListBucket, so it may be
+                # denied to credentials which are only allowed to list objects
+                # under the destination prefix. Fall back to a prefix-scoped
+                # listing before reporting the error
+                prefix = self.path.rstrip("/") + "/" if self.path else ""
+                _logger.debug(
+                    "HeadBucket failed on bucket '%s' (%s), falling back to "
+                    "ListObjectsV2 with prefix '%s'",
+                    self.bucket_name,
+                    exc,
+                    prefix,
+                )
+                try:
+                    self.s3.meta.client.list_objects_v2(
+                        Bucket=self.bucket_name, Prefix=prefix, MaxKeys=1
+                    )
+                    return True
+                except ClientError as list_exc:
+                    _logger.debug("ListObjectsV2 fallback failed: %s", list_exc)
                 raise CloudProviderError(
                     "Permission denied when accessing bucket '%s'. "
                     "Verify that the configured credentials have sufficient "
