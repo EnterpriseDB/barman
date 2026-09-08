@@ -1038,6 +1038,11 @@ class TestS3CloudInterface(object):
             error_response={"Error": {"Code": "403", "Message": "Forbidden"}},
             operation_name="HeadBucket",
         )
+        # AND listing the destination prefix is denied as well
+        s3_client.list_objects_v2.side_effect = ClientError(
+            error_response={"Error": {"Code": "AccessDenied"}},
+            operation_name="ListObjectsV2",
+        )
         # WHEN setup_bucket is called
         # THEN a CloudProviderError is raised with a descriptive message
         with pytest.raises(CloudProviderError) as exc:
@@ -1045,6 +1050,8 @@ class TestS3CloudInterface(object):
         # AND the message mentions the bucket name and permissions
         assert "bucket" in str(exc.value)
         assert "permission" in str(exc.value).lower()
+        # AND no attempt was made to create a bucket
+        s3_mock.Bucket.return_value.create.assert_not_called()
 
     @mock.patch("barman.cloud_providers.aws_s3.boto3")
     def test_setup_bucket_bad_request(self, boto_mock):
@@ -1073,6 +1080,70 @@ class TestS3CloudInterface(object):
         # AND the message mentions the bucket name and credentials
         assert "bucket" in str(exc.value)
         assert "credentials" in str(exc.value).lower()
+        # AND there was no fallback to listing the destination prefix
+        s3_client.list_objects_v2.assert_not_called()
+
+    @mock.patch("barman.cloud_providers.aws_s3.boto3")
+    def test_setup_bucket_head_denied_list_allowed(self, boto_mock):
+        """
+        Test the bucket is considered existing when HeadBucket is denied but
+        listing the destination prefix is allowed
+        """
+        cloud_interface = S3CloudInterface("s3://bucket/path/to/dir", encryption=None)
+        s3_mock = boto_mock.Session.return_value.resource.return_value
+        s3_client = s3_mock.meta.client
+        s3_client.head_bucket.side_effect = ClientError(
+            error_response={"Error": {"Code": "403"}}, operation_name="HeadBucket"
+        )
+        cloud_interface.setup_bucket()
+        s3_client.list_objects_v2.assert_called_once_with(
+            Bucket="bucket", Prefix="path/to/dir/", MaxKeys=1
+        )
+        s3_mock.Bucket.return_value.create.assert_not_called()
+        assert cloud_interface.bucket_exists is True
+
+    @mock.patch("barman.cloud_providers.aws_s3.boto3")
+    def test_setup_bucket_head_denied_list_root_prefix(self, boto_mock):
+        """
+        Test the fallback listing uses an empty prefix when the destination
+        is the bucket root
+        """
+        cloud_interface = S3CloudInterface("s3://bucket", encryption=None)
+        s3_client = boto_mock.Session.return_value.resource.return_value.meta.client
+        s3_client.head_bucket.side_effect = ClientError(
+            error_response={"Error": {"Code": "403"}}, operation_name="HeadBucket"
+        )
+        cloud_interface.setup_bucket()
+        s3_client.list_objects_v2.assert_called_once_with(
+            Bucket="bucket", Prefix="", MaxKeys=1
+        )
+
+    @mock.patch("barman.cloud_providers.aws_s3.boto3")
+    def test_setup_bucket_head_not_found_no_list(self, boto_mock):
+        """
+        Test a 404 on HeadBucket does not fall back to listing
+        """
+        cloud_interface = S3CloudInterface("s3://bucket/path/to/dir", encryption=None)
+        s3_client = boto_mock.Session.return_value.resource.return_value.meta.client
+        s3_client.head_bucket.side_effect = ClientError(
+            error_response={"Error": {"Code": "404"}}, operation_name="HeadBucket"
+        )
+        cloud_interface.setup_bucket()
+        s3_client.list_objects_v2.assert_not_called()
+
+    @mock.patch("barman.cloud_providers.aws_s3.boto3")
+    def test_connectivity_head_denied_list_allowed(self, boto_mock):
+        """
+        Test connectivity succeeds when HeadBucket is denied but listing the
+        destination prefix is allowed
+        """
+        cloud_interface = S3CloudInterface("s3://bucket/path/to/dir", encryption=None)
+        s3_client = boto_mock.Session.return_value.resource.return_value.meta.client
+        s3_client.head_bucket.side_effect = ClientError(
+            error_response={"Error": {"Code": "403"}}, operation_name="HeadBucket"
+        )
+        assert cloud_interface.test_connectivity() is True
+        assert cloud_interface.bucket_exists is True
 
     @mock.patch("barman.cloud_providers.aws_s3.boto3")
     def test_upload_fileobj(self, boto_mock):
