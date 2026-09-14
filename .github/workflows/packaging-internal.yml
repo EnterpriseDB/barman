@@ -211,6 +211,11 @@ jobs:
             mv packaging/rpm/barman.foundationspectemplate packaging/rpm/barman.spec
             cp src/.github/internal/workflows/packaging/pip-requirements.txt packaging/pip-requirements.txt
             cp src/.github/internal/workflows/packaging/requirements.txt packaging/uv-requirements.txt
+            # fix-venv-shebangs.py is kept as a single copy at the top of the
+            # packaging repo and used identically by both the RPM and DEB
+            # builds; place it where each spec/rules file expects to find it.
+            cp packaging/fix-venv-shebangs.py packaging/rpm/fix-venv-shebangs.py
+            cp packaging/fix-venv-shebangs.py packaging/deb/debian/fix-venv-shebangs.py
 
       # Serialize the env to the output for matrix to use it
       - name: Serialize env
