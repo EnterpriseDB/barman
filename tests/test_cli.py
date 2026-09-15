@@ -2690,6 +2690,71 @@ class TestCli(object):
             "data", empty_dirs=False
         )
 
+    @pytest.mark.parametrize(
+        ("target", "end_wal", "expect_error"),
+        [
+            ("standalone", None, True),
+            ("standalone", "0000000100000000000000FF", False),
+            ("data", None, False),
+            ("wal", None, False),
+            ("full", None, False),
+        ],
+    )
+    @patch("barman.cli.parse_backup_id")
+    @patch("barman.cli.get_server")
+    @patch("barman.cli.output")
+    def test_list_files_without_end_wal(
+        self,
+        mock_output,
+        mock_get_server,
+        mock_parse_backup,
+        target,
+        end_wal,
+        expect_error,
+    ):
+        """
+        Test that `list_files` only refuses the ``standalone`` target when the
+        backup has no ``end_wal``, as the WAL range is unbounded in that case.
+        """
+        # GIVEN a backup, possibly without end_wal
+        args = Mock()
+        args.sever_name = "test_server"
+        args.backup_id = "test_backup_id"
+        args.target = target
+        args.list_empty_directories = False
+        dummy_server = Mock()
+        dummy_server.config.name = "test_server"
+        mock_get_server.return_value = dummy_server
+        backup_info = mock_parse_backup.return_value
+        backup_info.backup_id = "test_backup_id"
+        backup_info.end_wal = end_wal
+        backup_info.get_directory_entries.return_value = []
+        # The real close_and_exit raises SystemExit: emulate it so the test
+        # fails if list_files proceeds past the guard.
+        mock_output.close_and_exit.side_effect = SystemExit(0)
+
+        # WHEN list_files is called
+        if expect_error:
+            with pytest.raises(SystemExit):
+                list_files(args)
+        else:
+            list_files(args)
+
+        # THEN it errors out only for standalone without end_wal
+        if expect_error:
+            mock_output.error.assert_called_once_with(
+                "Cannot list the files of backup '%s' of server '%s' in standalone "
+                "mode: the backup has no end_wal. The backup might be incomplete.",
+                "test_backup_id",
+                "test_server",
+            )
+            backup_info.get_directory_entries.assert_not_called()
+        else:
+            mock_output.error.assert_not_called()
+            backup_info.get_directory_entries.assert_called_once_with(
+                target, empty_dirs=False
+            )
+
     @patch("barman.cli.parse_backup_id")
     @patch("barman.cli.get_server")
     def test_list_files_bad_xlog_segment_name(
