@@ -223,7 +223,7 @@ handle the release in each piece that is involved:
 
       ```bash
       # adjust the version in pyproject.toml, e.g. 3.12.1
-      uv version --locked 3.12.1
+      uv version 3.12.1
 
       # build the man pages
       # adjust the date as needed
@@ -232,7 +232,7 @@ handle the release in each piece that is involved:
           bash -c "git config --global --add safe.directory /data && uv run --locked --all-extras --no-dev --group docs make -C docs man"
 
       # stage changes
-      git add docs/_build/man pyproject.toml
+      git add docs/_build/man pyproject.toml uv.lock
 
       # commit changes
       # adjust version as needed

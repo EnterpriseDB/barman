@@ -123,10 +123,8 @@ else
 fi
 
 # uv version updates the version field in pyproject.toml, which is the
-# canonical source of truth since the migration to uv_build. We use
-# --locked to ensure no unexpected changes occur in the uv.lock file,
-# which should be updated manually by developers, when in need.
-uv version --locked "${release_version}"
+# canonical source of truth since the migration to uv_build.
+uv version "${release_version}"
 
 # shellcheck disable=SC3014
 if [ "$DOCKER" = true ]
@@ -137,7 +135,8 @@ else
 fi
 
 git add docs/_build/man \
-    pyproject.toml
+    pyproject.toml \
+    uv.lock
 git commit -sm "Version set to ${release_version}"
 
 echo "Version set to ${release_version}"
