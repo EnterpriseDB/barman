@@ -309,28 +309,27 @@ handle the release in each piece that is involved:
 
 ## Pre-release work - InfoSec
 
-1. Manually run the [BlackDuck](https://github.com/EnterpriseDB/barman-internal/actions/workflows/blackduck-scan-internal.yml)
-and [SonarQube](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml)
+1. Manually run the [SonarQube](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml)
 workflows on the release tag, e.g. `release/3.12.1`.
 
-   Note: Remember to select `Intelligent` in `BlackDuck Scan mode` when running the
-   BlackDuck workflow, so that it appears in the Lantern for the following step.
+2. Update the version name in BlackDuck from `3.12.0`, which was uploaded by the
+   packaging workflow, to `release/3.12.0`, so it matches the tag name.
 
-2. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
+3. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
    Add the tag:
 
    * `git Tag of Source Code`: with the [barman-internal REL_3_X_master](https://github.com/EnterpriseDB/barman-internal)
      tag, e.g. `release/3.12.0`.
    * `git Tag of Packaging Workflow`: with the [barman-internal REL_3_X_internal](https://github.com/EnterpriseDB/barman-internal) tag, e.g. `release-internal/3.12.0`.
 
-3. Review and acknowledge the component list reported by Black Duck, if it looks fine.
+4. Review and acknowledge the component list reported by Black Duck, if it looks fine.
 
-4. Wait for InfoSec approval of security workflow runs.
+5. Wait for InfoSec approval of security workflow runs.
 
-5. In the [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
+6. In the [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
    update the schedule to associate it with the run ID of the packaging workflow run.
 
-6. Ask for approval of the run by the release leader (Tom Kincaid).
+7. Ask for approval of the run by the release leader (Tom Kincaid).
 
 ## Cloudsmith/PyPI/GitHub release process
 
@@ -516,9 +515,7 @@ workflows on the release tag, e.g. `release/3.12.1`.
 ## BlackDuck release process
 
 1. Open the `barman-internal` project in BlackDuck
-2. Delete the version related with the internal tag, e.g. `release-internal/3.12.0`.
-   This tag is used only for being able to track the release in Lantern.
-3. Convert the public tag, e.g. `release/3.12.0`, as an LTS version.
+2. Convert the tag, e.g. `release/3.12.0`, as an LTS version.
 
 ## Jira release process
 
