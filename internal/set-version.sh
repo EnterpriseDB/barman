@@ -107,14 +107,14 @@ require_clean_work_tree "set version"
 if branch=$(git symbolic-ref --short -q HEAD) && \
     [ "$branch" = "prepare-release/${release_version}" ]; then
 
-    # Get tip of current branch and internal branch
+    # Get tip of current branch and REL_3_X_internal branch
     current_commit=$(git rev-parse "$branch")
-    internal_commit=$(git rev-parse "internal")
-    # Check if the tip of the current branch matches the tip of the 'internal' branch
+    internal_commit=$(git rev-parse "REL_3_X_internal")
+    # Check if the tip of the current branch matches the tip of the 'REL_3_X_internal' branch
     if [ "$current_commit" = "$internal_commit" ]; then
-        echo "The tip of '$branch' is the same as the tip of 'internal'. Setting version ${release_version}"
+        echo "The tip of '$branch' is the same as the tip of 'REL_3_X_internal'. Setting version ${release_version}"
     else
-        echo >&2 "The tip of '$branch' is not the same as the tip of 'internal'."
+        echo >&2 "The tip of '$branch' is not the same as the tip of 'REL_3_X_internal'."
         exit 1
     fi
 else

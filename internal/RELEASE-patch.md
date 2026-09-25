@@ -14,7 +14,7 @@ Assuming you want to release Barman on a date `T`, this is the timeline of the p
 using number of days relative to `T`:
 
 * `T - 4`:
-  * Code freeze on the `internal` branch of the `barman-internal` repository.
+  * Code freeze on the `REL_3_X_internal` branch of the `barman-internal` repository.
   * Create and merge the release notes.
   * Create a tag and produce release packages and artifacts. These will live in the
     staging repositories.
@@ -53,10 +53,6 @@ handle the release in each piece that is involved:
 * [Jira release process](#jira-release-process): steps to be conducted on `T`. Covers
   the release in Jira, which makes sure our project management tool is aligned with what
   is available to users.
-
-Note: this document assumes you have a local checkout of the [barman-internal repo](https://github.com/EnterpriseDB/barman-internal).
-Also, it assumes your local checkout has a custom git remote called `public`, which
-points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
 ## Pre-release work - prepare branches
 
@@ -102,19 +98,19 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git checkout -b cherrypick-commits/3.12.1
    ```
 
-6. Cherry-pick commits from `master` into the temporary branch:
+6. Cherry-pick commits from `REL_3_X_master` into the temporary branch:
 
    ```bash
-   # checkout and update the master branch
-   git checkout master
+   # checkout and update the REL_3_X_master branch
+   git checkout REL_3_X_master
    git pull
 
    # checkout back to the temporary branch
    git checkout cherrypick-commits/3.12.1
 
-   # get list of commits present in master but not in the temporary branch,
+   # get list of commits present in REL_3_X_master but not in the temporary branch,
    # e.g. cherrypick-commits/3.12.1
-   git log --format="%h %s" --cherry-pick --oneline --left-only --no-merges origin/master...cherrypick-commits/3.12.1
+   git log --format="%h %s" --cherry-pick --oneline --left-only --no-merges origin/REL_3_X_master...cherrypick-commits/3.12.1
 
    # for each relevant commit, cherry-pick into the temporary branch
    git cherry-pick COMMIT_HASH_1 COMMIT_HASH_2 ...
@@ -137,7 +133,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 1. Check that release_notes folder of barman-internal's release branch, e.g.
    [REL_3_12_STABLE](https://github.com/EnterpriseDB/barman-internal/tree/REL_3_12_STABLE/release_notes)
    is not missing YAML files, i.e. that all changes introduced by the release have a
-   corresponding release note. If any is missing, create it (using [this template](https://github.com/EnterpriseDB/barman-internal/blob/internal/release_notes/relnote.yml.template)).
+   corresponding release note. If any is missing, create it (using [this template](https://github.com/EnterpriseDB/barman-internal/blob/REL_3_X_internal/release_notes/relnote.yml.template)).
 
 2. Run the [merge release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/merge-relnotes-internal.yml).
    Fill in the following parameters:
@@ -156,10 +152,10 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 5. Once the previous PR is merged, manually run the [post-release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/post-relnotes-internal.yml)
    with the following parameters:
 
-   * `Use workflow from`: `internal`.
+   * `Use workflow from`: `REL_3_X_internal`.
    * `Base branch from internal repository`: with the release branch, e.g.
      `REL_3_12_STABLE`.
-   * `Base branch from packaging repository`: `master`
+   * `Base branch from packaging repository`: `REL_3_X_master`
 
    That run will:
 
@@ -170,7 +166,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    * Create a PR in [barman.github.io](https://github.com/EnterpriseDB/barman.github.io)
      repo to update the index of the Barman website.
 
-6. In the PR created against `barman-internal`, change the base branch from `internal`
+6. In the PR created against `barman-internal`, change the base branch from `REL_3_X_internal`
    to the release branch, e.g. `REL_3_12_STABLE`. Also, remove the `port-to-master`
    label from that PR.
 
@@ -183,9 +179,9 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    temporary branch (this includes the commits regarding the removal of yaml files and
    the changes to the `RELNOTES.md` file).
 
-9. Open a PR from `sync-release-notes/3.12.1` to `master`. Ask for approval by the key
+9. Open a PR from `sync-release-notes/3.12.1` to `REL_3_X_master`. Ask for approval by the key
    people (Martín Marqués, Israel Barth, Giulio Calacoci). Once approved, merge it
-   into `master`.
+   into `REL_3_X_master`.
 
 ## Pre-release work - artifacts
 
@@ -198,13 +194,13 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    * [SonarQube scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml)
    * [Black Duck scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/blackduck-scan-internal.yml)
 
-   Note: fill `Use workflow from` as `internal`, so it uses the workflow code from the
-   `internal` branch, and set the source code checkout in the workflow parameters as the
+   Note: fill `Use workflow from` as `REL_3_X_internal`, so it uses the workflow code from the
+   `REL_3_X_internal` branch, and set the source code checkout in the workflow parameters as the
    release branch, e.g. `REL_3_12_STABLE`, so the workflow uses the source code of Barman
    from that branch.
 
 2. Check that all the relevant [barman-packaging PRs](https://github.com/EnterpriseDB/barman-packaging/pulls)
-    are merged.
+   are merged.
 
 3. Prepare the changes for the release:
 
@@ -223,7 +219,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
    2. Update the version, date and docs in the repo. This step replicates the actions
       taken by the `internal/set-version.sh` script, which cannot be used directly on
-      release branches because it validates that the branch tip matches `internal`:
+      release branches because it validates that the branch tip matches `REL_3_X_internal`:
 
       ```bash
       # adjust the version in pyproject.toml, e.g. 3.12.1
@@ -262,15 +258,15 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 4. Review the PR created in the previous step and merge it into the release branch,
    e.g. `REL_3_12_STABLE` branch, if it looks fine.
 
-   Note: this commit should not be cherry-picked into `internal` nor `master`. This is
+   Note: this commit should not be cherry-picked into `REL_3_X_internal` nor `REL_3_X_master`. This is
    a patch-only release, so its version won't appear in the main branches.
 
-5. Tag the `master` branch of the [barman-packaging](https://github.com/EnterpriseDB/barman-packaging)
+5. Tag the `REL_3_X_master` branch of the [barman-packaging](https://github.com/EnterpriseDB/barman-packaging)
    repo:
 
    ```bash
-   # checkout and update the master branch
-   git checkout master
+   # checkout and update the REL_3_X_master branch
+   git checkout REL_3_X_master
    git pull
 
    # create and push the tag
@@ -281,12 +277,12 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git push origin release/3.12.1-1
    ```
 
-6. Tag the `internal` branch of the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
+6. Tag the `REL_3_X_internal` branch of the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
    repo:
 
    ```bash
-   # checkout and update the internal branch
-   git checkout internal
+   # checkout and update the REL_3_X_internal branch
+   git checkout REL_3_X_internal
    git pull
 
    # create and push the tag
@@ -295,10 +291,10 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git push origin release-internal/3.12.1
    ```
 
-   This tag on the `internal` branch is required because the Foundation Packaging
+   This tag on the `REL_3_X_internal` branch is required because the Foundation Packaging
    framework requires a tagged workflow in order to run with the `release` maturity.
-   In any case, although the packaging logic is from this tag on the `internal` branch,
-   it will use the source code from a tag in the `master` branch when packaging.
+   In any case, although the packaging logic is from this tag on the `REL_3_X_internal` branch,
+   it will use the source code from a tag in the `REL_3_X_master` branch when packaging.
 
 7. Tag the release branch of the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
    repo:
@@ -380,7 +376,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    Add the tag:
 
    * `git Tag of Source Code`: with the release branch tag, e.g. `release/3.12.1`.
-   * `git Tag of Packaging Workflow`: with the [barman-internal internal](https://github.com/EnterpriseDB/barman-internal) tag, e.g. `release-internal/3.12.1`.
+   * `git Tag of Packaging Workflow`: with the [barman-internal REL_3_X_internal](https://github.com/EnterpriseDB/barman-internal) tag, e.g. `release-internal/3.12.1`.
 
 3. Review and acknowledge the component list reported by Black Duck, if it looks fine.
 
@@ -430,8 +426,8 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    commands to use `community360`, `standard` and `enterprise` instead of
    `staging_community360`, `staging_standard` and `staging_enterprise`.
 
-3. Rebase [barman master](https://github.com/EnterpriseDB/barman/tree/master)
-   on top of [barman-internal master](https://github.com/EnterpriseDB/barman-internal/tree/master),
+3. Rebase [barman REL_3_X_master](https://github.com/EnterpriseDB/barman/tree/REL_3_X_master)
+   on top of [barman-internal REL_3_X_master](https://github.com/EnterpriseDB/barman-internal/tree/REL_3_X_master),
    so the public repo receives the internal repo commits:
 
    ```bash
@@ -439,34 +435,34 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
    git fetch public
    git fetch origin
 
-   # create a local branch pointing to the public master
-   git checkout public/master
-   git checkout -b public-master
+   # create a local branch pointing to the public REL_3_X_master
+   git checkout public/REL_3_X_master
+   git checkout -b public-REL_3_X_master
 
-   # rebase on top of (barman-internal) master
-   git rebase origin/master
+   # rebase on top of (barman-internal) REL_3_X_master
+   git rebase origin/REL_3_X_master
 
-   # push the rebased public/master to the public repo
-   git push public public-master:master
+   # push the rebased public/REL_3_X_master to the public repo
+   git push public public-REL_3_X_master:REL_3_X_master
    ```
 
-   Note: the `master` branch is protected and requires and admin or code owner to accept
+   Note: the `REL_3_X_master` branch is protected and requires and admin or code owner to accept
    a push.
 
-4. Rebase [barman-internal internal](https://github.com/EnterpriseDB/barman-internal/tree/internal)
-   on top of [barman-internal master](https://github.com/EnterpriseDB/barman-internal/tree/master),
+4. Rebase [barman-internal REL_3_X_internal](https://github.com/EnterpriseDB/barman-internal/tree/REL_3_X_internal)
+   on top of [barman-internal REL_3_X_master](https://github.com/EnterpriseDB/barman-internal/tree/REL_3_X_master),
    so the internal branches are aligned:
 
    ```bash
-   # checkout and update the internal branch
-   git checkout internal
+   # checkout and update the REL_3_X_internal branch
+   git checkout REL_3_X_internal
    git pull
 
-   # rebase internal on master
-   git rebase origin/master
+   # rebase REL_3_X_internal on REL_3_X_master
+   git rebase origin/REL_3_X_master
 
    # update the remote refs
-   git push origin internal --force-with-lease
+   git push origin REL_3_X_internal --force-with-lease
    ```
 
    Note: the forced-push requires an admin or code owner.
@@ -528,7 +524,7 @@ points to the [barman repo](https://github.com/EnterpriseDB/barman).
 
      * `Release title`: with a message like `Release 3.12.1` e.g., for `3.12.1` release.
      * `Describe this release`: with a copy of the release notes of this version which
-       were previously written to the [RELNOTES.md](https://github.com/EnterpriseDB/barman-internal/blob/internal/RELNOTES.md?plain=1)
+       were previously written to the [RELNOTES.md](https://github.com/EnterpriseDB/barman-internal/blob/REL_3_X_internal/RELNOTES.md?plain=1)
        file.
 
    * Attach these files (using `3.12.1` release as an example):
