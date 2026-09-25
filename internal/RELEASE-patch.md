@@ -20,7 +20,7 @@ using number of days relative to `T`:
     staging repositories.
   * Make the tag available for the InfoSec team through an entry in the release schedule
     of Lantern.
-  * Ask for approval of the release packaging run to Tom Kincaid.
+  * Ask for approval of the release packaging run to Benjamin Anderson.
 * `T`:
   * Promote the EDB packages to the production repositories.
   * Push the documentation to the `docs.pgbarman.org` website.
@@ -65,7 +65,7 @@ handle the release in each piece that is involved:
    * `Version Number`: the version being released, e.g. `3.20.1`.
    * `Release Date`: the `T` date.
    * `This is an open-source project`: checked.
-   * `Release Leader`: select `tom.kincaid@enterprisedb.com`.
+   * `Release Leader`: select `benjamin.anderson@enterprisedb.com`.
    * `git Source Repo`: fill with `https://github.com/EnterpriseDB/barman-internal`.
    * `git Release Branch`: the release branch being used, e.g. `REL_3_20_STABLE`.
    * `git Tag`: empty for now.
@@ -145,9 +145,9 @@ handle the release in each piece that is involved:
 
 3. Remove the `port-to-master` label from the PR created by the previous workflow.
 
-4. Ask for approval by the key people (Martín Marqués and/or David Wagoner) on the PR
-   created by the release notes workflow. If they are ok about the release notes, merge
-   it into the `REL_3_20_STABLE` branch.
+4. Ask for approval by the key people (José Moré and/or John Long and/or Nishtha
+   Srivastava) on the PR created by the release notes workflow. If they are ok
+   about the release notes, merge it into the `REL_3_20_STABLE` branch.
 
 5. Once the previous PR is merged, manually run the [post-release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/post-relnotes-internal.yml)
    with the following parameters:
@@ -170,7 +170,7 @@ handle the release in each piece that is involved:
    to the release branch, e.g. `REL_3_20_STABLE`. Also, remove the `port-to-master`
    label from that PR.
 
-7. Ask for approval by the key people (Martín Marqués, Israel Barth, Giulio Calacoci).
+7. Ask for approval by the key people (John Long, Israel Barth, Gustavo Oliveira).
    On the first couple of PRs. Once they approve the PRs, merge only those two PRs for
    now.
 
@@ -180,7 +180,7 @@ handle the release in each piece that is involved:
    the changes to the `RELNOTES.md` file).
 
 9. Open a PR from `sync-release-notes/3.20.1` to `REL_3_X_master`. Ask for approval by the key
-   people (Martín Marqués, Israel Barth, Giulio Calacoci). Once approved, merge it
+   people (John Long, Israel Barth, Gustavo Oliveira). Once approved, merge it
    into `REL_3_X_master`.
 
 ## Pre-release work - artifacts
@@ -386,7 +386,7 @@ workflows on the release tag, e.g. `release/3.20.1`.
 6. In the [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
    update the schedule to associate it with the run ID of the packaging workflow run.
 
-7. Ask for approval of the run by the release leader (Tom Kincaid).
+7. Ask for approval of the run by the release leader (Benjamin Anderson).
 
 ## Cloudsmith/PyPI/GitHub release process
 
@@ -592,7 +592,7 @@ workflows on the release tag, e.g. `release/3.20.1`.
 
 ## Documentation release process
 
-1. Get the key people (Martín Marqués and/or David Wagoner) to review these PRs:
+1. Get the key people (Israel Barth and/or Gustavo Oliveira) to review these PRs:
 
    * The PR created by [post-release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/post-relnotes-internal.yml)
      in the [barman.github.io main](https://github.com/EnterpriseDB/barman.github.io/tree/main)
