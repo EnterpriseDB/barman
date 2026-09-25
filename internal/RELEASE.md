@@ -62,7 +62,7 @@ handle the release in each piece that is involved:
    as an example of how to fill the info, in short:
 
    * `Foundation Packaging Repo / Product Name`: `barman-internal`.
-   * `Version Number`: the version being released, e.g. `3.12.0`.
+   * `Version Number`: the version being released, e.g. `3.20.0`.
    * `Release Date`: the `T` date.
    * `This is an open-source project`: checked.
    * `Release Leader`: select `tom.kincaid@enterprisedb.com`.
@@ -109,9 +109,9 @@ handle the release in each piece that is involved:
 2. Run the [merge release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/merge-relnotes-internal.yml).
    Fill in the following parameters:
 
-   * `Version that is being released`: the Barman version, e.g. `3.12.0`.
+   * `Version that is being released`: the Barman version, e.g. `3.20.0`.
    * `Release date in the format 'yyyy-mm-dd'`: the Barman release date, e.g.
-     `2024-11-20`.
+     `2026-08-27`.
    * `Base branch from repository`: `REL_3_X_internal`.
 
 3. Ask for approval by the key people (Martín Marqués and/or David Wagoner) on the PR
@@ -162,9 +162,9 @@ handle the release in each piece that is involved:
       git pull
 
       # create a branch for preparing the release
-      # here we use 3.12.0 as an example.
+      # here we use 3.20.0 as an example.
       # It should always follow the pattern format 'prepare-release/${release_version}'.
-      git checkout -b prepare-release/3.12.0
+      git checkout -b prepare-release/3.20.0
       ```
 
    2. Update the version, date and docs in the repo:
@@ -178,7 +178,7 @@ handle the release in each piece that is involved:
       # omit the -D flag and the DIMAGE env variable in the command.
       # In case of running this script before the actual release date, you can specify a
       # custom date using the -d option so that man pages have the correct release date.
-      DIMAGE=ghcr.io/enterprisedb/barman/barman-sphinx:latest internal/set-version.sh -r 3.12.0 -D -d "Nov 30, 2024"
+      DIMAGE=ghcr.io/enterprisedb/barman/barman-sphinx:latest internal/set-version.sh -r 3.20.0 -D -d "Aug 27, 2026"
       ```
 
    3. Update the following files, if necessary:
@@ -187,14 +187,14 @@ handle the release in each piece that is involved:
       * `README.rst`.
       * Metadata in `pyproject.toml`
 
-   4. Commit changes and push to `origin prepare-release/3.12.0`
+   4. Commit changes and push to `origin prepare-release/3.20.0`
 
       ```bash
-      # push the release preparation branch, e.g. for 3.12.0
-      git push origin prepare-release/3.12.0
+      # push the release preparation branch, e.g. for 3.20.0
+      git push origin prepare-release/3.20.0
       ```
 
-   5. Create a PR from `prepare-release/3.12.0` to `REL_3_X_internal`.
+   5. Create a PR from `prepare-release/3.20.0` to `REL_3_X_internal`.
 
 4. Review the PR created in the previous step, add the `port-to-master` label, and
    merge it into the `REL_3_X_internal` branch, if it looks fine.
@@ -211,11 +211,11 @@ handle the release in each piece that is involved:
    git pull
 
    # create and push the tag
-   # here we use 3.12.0 as an example
+   # here we use 3.20.0 as an example
    # you may want to modify the revision if releasing the same version again
    # but with differences only in the packaging logic
-   git tag -sam 'Release 3.12.0' release/3.12.0-1
-   git push origin release/3.12.0-1
+   git tag -sam 'Release 3.20.0' release/3.20.0-1
+   git push origin release/3.20.0-1
    ```
 
 7. Tag the `REL_3_X_internal` branch of the [barman-internal](https://github.com/EnterpriseDB/barman-internal)
@@ -228,8 +228,8 @@ handle the release in each piece that is involved:
 
    # create and push the tag
    ./internal/release.sh
-   # In this example the script created a tag named release-internal/3.12.0. Update accordingly
-   git push origin release-internal/3.12.0
+   # In this example the script created a tag named release-internal/3.20.0. Update accordingly
+   git push origin release-internal/3.20.0
    ```
 
    This tag on the `REL_3_X_internal` branch is required because the Foundation Packaging
@@ -246,19 +246,19 @@ handle the release in each piece that is involved:
    git pull
 
    # create and push the tag
-   # here we use 3.12.0 as an example
-   git tag -sam 'Release 3.12.0' release/3.12.0
-   git push origin release/3.12.0
+   # here we use 3.20.0 as an example
+   git tag -sam 'Release 3.20.0' release/3.20.0
+   git push origin release/3.20.0
    ```
 
 9. Run the [Foundation packaging workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml).
    Fill the following parameters:
 
-   * `Use workflow from`: with the workflow tag, e.g. `release-internal/3.12.0`.
+   * `Use workflow from`: with the workflow tag, e.g. `release-internal/3.20.0`.
    * `Barman branch/ref name`: with the [barman-internal REL_3_X_master](https://github.com/EnterpriseDB/barman-internal)
-     tag, e.g. `release/3.12.0`.
+     tag, e.g. `release/3.20.0`.
    * `Barman packaging branch/ref name`: with the [barman-packaging](https://github.com/EnterpriseDB/barman-packaging)
-     tag, e.g. `release/3.12.0-1`.
+     tag, e.g. `release/3.20.0-1`.
    * `Maturity level of the package`: select the `release` option.
    * `Distribution family`: `ALL`.
    * `Distribution version`: `ALL`.
@@ -280,23 +280,23 @@ handle the release in each piece that is involved:
 
     * Using the Cloudsmith web interface:
 
-      * `staging_community360` repo: [3.12.0 query](https://cloudsmith.io/~enterprisedb/repos/staging_community360/packages/?q=name%3Abarman+version%3A3.12.0*).
-      * `staging_standard` repo: [3.12.0 query](https://cloudsmith.io/~enterprisedb/repos/staging_standard/packages/?q=name%3Abarman+version%3A3.12.0*).
-      * `staging_enterprise` repo: [3.12.0 query](https://cloudsmith.io/~enterprisedb/repos/staging_enterprise/packages/?q=name%3Abarman+version%3A3.12.0*).
+      * `staging_community360` repo: [3.20.0 query](https://cloudsmith.io/~enterprisedb/repos/staging_community360/packages/?q=name%3Abarman+version%3A3.20.0*).
+      * `staging_standard` repo: [3.20.0 query](https://cloudsmith.io/~enterprisedb/repos/staging_standard/packages/?q=name%3Abarman+version%3A3.20.0*).
+      * `staging_enterprise` repo: [3.20.0 query](https://cloudsmith.io/~enterprisedb/repos/staging_enterprise/packages/?q=name%3Abarman+version%3A3.20.0*).
 
     * Using the Cloudsmith CLI – you need the [cloudsmith-cli](https://help.cloudsmith.io/docs/cli)
       Python module installed and configured:
 
       ```bash
-      # for Barman 3.12.0 e.g.
+      # for Barman 3.20.0 e.g.
       # check staging_community360 repo packages
-      cloudsmith ls pkgs enterprisedb/staging_community360 -q 'name:barman version:3.12.0*'
+      cloudsmith ls pkgs enterprisedb/staging_community360 -q 'name:barman version:3.20.0*'
 
       # check staging_standard repo packages
-      cloudsmith ls pkgs enterprisedb/staging_standard -q 'name:barman version:3.12.0*'
+      cloudsmith ls pkgs enterprisedb/staging_standard -q 'name:barman version:3.20.0*'
 
       # check staging_enterprise repo packages
-      cloudsmith ls pkgs enterprisedb/staging_enterprise -q 'name:barman version:3.12.0*'
+      cloudsmith ls pkgs enterprisedb/staging_enterprise -q 'name:barman version:3.20.0*'
       ```
 
 11. Last but not least, download the following artifacts from the workflow run, as we
@@ -310,17 +310,17 @@ handle the release in each piece that is involved:
 ## Pre-release work - InfoSec
 
 1. Manually run the [SonarQube](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml)
-workflows on the release tag, e.g. `release/3.12.1`.
+workflows on the release tag, e.g. `release/3.20.0`.
 
-2. Update the version name in BlackDuck from `3.12.0`, which was uploaded by the
-   packaging workflow, to `release/3.12.0`, so it matches the tag name.
+2. Update the version name in BlackDuck from `3.20.0`, which was uploaded by the
+   packaging workflow, to `release/3.20.0`, so it matches the tag name.
 
 3. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
    Add the tag:
 
    * `git Tag of Source Code`: with the [barman-internal REL_3_X_master](https://github.com/EnterpriseDB/barman-internal)
-     tag, e.g. `release/3.12.0`.
-   * `git Tag of Packaging Workflow`: with the [barman-internal REL_3_X_internal](https://github.com/EnterpriseDB/barman-internal) tag, e.g. `release-internal/3.12.0`.
+     tag, e.g. `release/3.20.0`.
+   * `git Tag of Packaging Workflow`: with the [barman-internal REL_3_X_internal](https://github.com/EnterpriseDB/barman-internal) tag, e.g. `release-internal/3.20.0`.
 
 4. Review and acknowledge the component list reported by Black Duck, if it looks fine.
 
@@ -353,12 +353,11 @@ workflows on the release tag, e.g. `release/3.12.1`.
 
       | OS     | OS versions  | Architectures                |
       | ------ | ------------ | ---------------------------- |
-      | Debian | 11, 12       | amd64                        |
-      | Debian | 12           | arm64                        |
+      | Debian | 12, 13       | amd64, arm64                 |
       | RedHat | 8            | amd64, ppc64le               |
       | RedHat | 9            | amd64, ppc64le, s390x, arm64 |
       | RedHat | 10           | amd64, ppc64le, s390x, arm64 |
-      | SLES   | 15 SP5       | amd64, ppc64le               |
+      | SLES   | 15 SP7       | amd64, ppc64le               |
       | Ubuntu | 20.04, 22.04 | amd64                        |
 
    5. Click on the `promote` button top right to perform the copy of packages to the
@@ -419,29 +418,29 @@ workflows on the release tag, e.g. `release/3.12.1`.
    git pull
 
    # create and push the tag
-   # here we use 3.12.0 as an example
-   git push public release/3.12.0
+   # here we use 3.20.0 as an example
+   git push public release/3.20.0
    ```
 
 6. Make the release official in the [barman](https://github.com/EnterpriseDB/barman)
    repo:
 
    * Go to [barman tags](https://github.com/EnterpriseDB/barman/tags).
-   * Click on the tag of the just released version, e.g. `3.12.0`.
+   * Click on the tag of the just released version, e.g. `3.20.0`.
    * Click on `Create release from tag` button.
    * Fill the following fields:
 
-     * `Release title`: with a message like `Release 3.12.0` e.g., for `3.12.0` release.
+     * `Release title`: with a message like `Release 3.20.0` e.g., for `3.20.0` release.
      * `Describe this release`: with a copy of the release notes of this version which
        were previously written to the [RELNOTES.md](https://github.com/EnterpriseDB/barman-internal/blob/REL_3_X_internal/RELNOTES.md?plain=1)
        file.
 
-   * Attach these files (using `3.12.0` release as an example):
+   * Attach these files (using `3.20.0` release as an example):
 
-     * `manual.pdf` as `barman-3.12.0-manual.pdf`.
-     * `barman-3.12.0.tar.gz`.
-     * `barman-3.12.0.tar.gz.md5`.
-     * `barman-3.12.0-py2.py3-none-any.whl`.
+     * `manual.pdf` as `barman-3.20.0-manual.pdf`.
+     * `barman-3.20.0.tar.gz`.
+     * `barman-3.20.0.tar.gz.md5`.
+     * `barman-3.20.0-py2.py3-none-any.whl`.
 
    Note: These are the artifacts downloaded from the packaging run explained earlier in
    "Pre-release work - artifacts" step 11.
@@ -515,7 +514,7 @@ workflows on the release tag, e.g. `release/3.12.1`.
 ## BlackDuck release process
 
 1. Open the `barman-internal` project in BlackDuck
-2. Convert the tag, e.g. `release/3.12.0`, as an LTS version.
+2. Convert the tag, e.g. `release/3.20.0`, as an LTS version.
 
 ## Jira release process
 
@@ -524,10 +523,10 @@ workflows on the release tag, e.g. `release/3.12.1`.
 2. Check that all the relevant tickets for the release have:
 
    * Status set to `Ready for release`.
-   * `Fix versions` field set to the actual release (in this example, `3.12.0`).
+   * `Fix versions` field set to the actual release (in this example, `3.20.0`).
 
 3. Once the release is complete on the code side, in the [release page](https://enterprisedb.atlassian.net/projects/Barman?selectedItem=com.atlassian.jira.jira-projects-plugin%3Arelease-page)
-   an admin of the Jira project should mark the correct version (e.g. `3.12.0`) as
+   an admin of the Jira project should mark the correct version (e.g. `3.20.0`) as
    "released". This will trigger an automation that will move all the completed tickets
    from `READY FOR RELEASE` to `DONE` status.
 
