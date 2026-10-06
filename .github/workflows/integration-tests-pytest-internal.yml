@@ -214,6 +214,12 @@ jobs:
           - distro: ubuntu:24.04
             postgres-version: 13
 
+          # Postgres 19 snapshots are not yet available for el:8 and ubuntu:22.04
+          - distro: el:8
+            postgres-version: 19
+          - distro: ubuntu:22.04
+            postgres-version: 19
+
           # TDE is not available on PostgreSQL
           - postgres-flavour: pg
             postgres-encryption-mode: tde
