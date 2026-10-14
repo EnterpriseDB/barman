@@ -61,7 +61,6 @@ on:
         type: choice
         options:
           - all
-          - "13"
           - "14"
           - "15"
           - "16"
@@ -180,7 +179,7 @@ jobs:
           fi
 
           if [[ "${{ env.POSTGRES_VERSION }}" == "all" ]]; then
-              echo "postgres-version=['13', '14', '15', '16', '17', '18', '19']" >> "${GITHUB_OUTPUT}"
+              echo "postgres-version=['14', '15', '16', '17', '18', '19']" >> "${GITHUB_OUTPUT}"
           else
               echo "postgres-version=['${{ env.POSTGRES_VERSION }}']" >> "${GITHUB_OUTPUT}"
           fi
@@ -210,10 +209,6 @@ jobs:
         postgres-encryption-mode: "${{ fromJson(needs.generate-jobs.outputs.postgres-encryption-mode) }}"
 
         exclude:
-          # None of the flavours of Postgres 13 are available for Ubuntu 24.04
-          - distro: ubuntu:24.04
-            postgres-version: 13
-
           # Postgres 19 snapshots are not yet available for el:8 and ubuntu:22.04
           - distro: el:8
             postgres-version: 19
@@ -225,9 +220,6 @@ jobs:
             postgres-encryption-mode: tde
 
           # TDE is only available for EPAS/PGE 15 or newer
-          - postgres-version: 13
-            postgres-encryption-mode: tde
-
           - postgres-version: 14
             postgres-encryption-mode: tde
 

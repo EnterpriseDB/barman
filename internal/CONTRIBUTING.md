@@ -522,7 +522,7 @@ real PostgreSQL instances across multiple combinations of:
 
 - **Distributions**: Debian 12, RHEL 8/9/10, SLES 15.7, Ubuntu 22.04/24.04
 - **PostgreSQL flavours**: `pg` (PostgreSQL), `pge` (Postgres Extended), `epas` (EPAS)
-- **PostgreSQL versions**: 13 through 18
+- **PostgreSQL versions**: 14 through 19
 - **Encryption modes**: `plain` and `tde` (TDE is only available for EPAS/PGE 15+)
 
 The workflow also runs automatically every Monday at midnight UTC to catch regressions.
