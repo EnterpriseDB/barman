@@ -109,6 +109,7 @@ handle the release in each piece that is involved:
 2. Run the [merge release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/merge-relnotes-internal.yml).
    Fill in the following parameters:
 
+   * `Use workflow from`: `REL_3_X_internal`
    * `Version that is being released`: the Barman version, e.g. `3.20.0`.
    * `Release date in the format 'yyyy-mm-dd'`: the Barman release date, e.g.
      `2026-08-27`.
@@ -140,10 +141,8 @@ handle the release in each piece that is involved:
 1. Run the workflows below and make sure they are green on the `REL_3_X_master` branch:
 
    * [Foundation packaging](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml)
-   * [Unit tests](https://github.com/EnterpriseDB/barman-internal/actions/workflows/main-internal.yml)
    * [Linters](https://github.com/EnterpriseDB/barman-internal/actions/workflows/linter-internal.yml)
    * [SonarQube scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml)
-   * [Black Duck scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/blackduck-scan-internal.yml)
 
    Note: fill `Use workflow from` as `REL_3_X_internal`, so it uses the workflow code from the
    `REL_3_X_internal` branch, and set the source code checkout in the workflow parameters as
@@ -313,7 +312,10 @@ handle the release in each piece that is involved:
 workflows on the release tag, e.g. `release/3.20.0`.
 
 2. Update the version name in BlackDuck from `3.20.0`, which was uploaded by the
-   packaging workflow, to `release/3.20.0`, so it matches the tag name.
+   packaging workflow, to `release/3.20.0`, so it matches the tag name. To do that, access
+   the [Barman project in BlackDuck](https://enterprisedb.app.blackduck.com/api/projects/36409c3a-69f2-4a78-be0e-079c5f223011/versions?offset=0&limit=100),
+   click on the appropriate version, e.g. `3.20.0`, then click on settings and edit the name
+   to `release/3.20.0`.
 
 3. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
    Add the tag:

@@ -76,19 +76,38 @@ handle the release in each piece that is involved:
 3. Check that all the relevant [barman-internal PRs](https://github.com/EnterpriseDB/barman-internal/pulls)
    are merged.
 
-4. Create the release branch, if it does not exist:
+4. Update the following files, if necessary:
+
+   * `AUTHORS`.
+   * `README.rst`.
+   * Metadata in `pyproject.toml` (not the version, which is handled later in the release
+     branch only).
+
+   These changes are not specific to the patch release, so they must reach `REL_3_X_internal`,
+   `REL_3_X_master` and the public repo, not only the release branch. Open a regular PR
+   against `REL_3_X_internal` and add the `port-to-master` label, so the auto-port workflow
+   brings it to `REL_3_X_master`. As for any PR, the branch must be named `dev/bar-XXXX`
+   and the PR and commits must reference the ticket (`References: BAR-XXXX.`). Use the
+   Jira ticket of the release, or any existing relevant BAR ticket if there is none. Merge
+   that PR and the auto-ported one before continuing, so the commit is picked up by the
+   cherry-pick step below.
+
+5. Create the release branch, if it does not exist:
 
    ```bash
-   # create and push the release branch, e.g. REL_3_20_STABLE for 3.12.x
+   # create and push the release branch, e.g. REL_3_20_STABLE for 3.20.x
+   # checkout on the tag of the previous release
    git checkout release/3.20.0
+
+   # create a branch from there
    git checkout -b REL_3_20_STABLE
    git push origin REL_3_20_STABLE
    ```
 
-5. Update the release branch, and create a new temporary branch:
+6. Create a new temporary branch:
 
    ```bash
-   # checkout and update the release branch
+   # checkout and the release branch
    git checkout REL_3_20_STABLE
    git pull
 
@@ -98,12 +117,12 @@ handle the release in each piece that is involved:
    git checkout -b cherrypick-commits/3.20.1
    ```
 
-6. Cherry-pick commits from `REL_3_X_master` into the temporary branch:
+7. Cherry-pick commits from `REL_3_X_master` into the temporary branch:
 
    ```bash
    # checkout and update the REL_3_X_master branch
    git checkout REL_3_X_master
-   git pull
+   git pull origin REL_3_X_master
 
    # checkout back to the temporary branch
    git checkout cherrypick-commits/3.20.1
@@ -120,12 +139,12 @@ handle the release in each piece that is involved:
    ```
 
    Note: we should only bring commits related with bug fixes and their unit tests, doc
-   changes and release notes.
+   changes, release notes and the metadata update from step 4 (e.g. `AUTHORS`).
 
-7. Create a PR from the temporary branch, e.g. `cherrypick-commits/3.20.1` into the
+8. Create a PR from the temporary branch, e.g. `cherrypick-commits/3.20.1` into the
    release branch, e.g. `REL_3_20_STABLE`.
 
-8. Once approved, merged the previous PR into the release branch, e.g.
+9. Once approved, merge the previous PR into the release branch, e.g.
    `REL_3_20_STABLE`.
 
 ## Pre-release work - release notes
@@ -138,6 +157,7 @@ handle the release in each piece that is involved:
 2. Run the [merge release notes workflow](https://github.com/EnterpriseDB/barman-internal/actions/workflows/merge-relnotes-internal.yml).
    Fill in the following parameters:
 
+   * `Use workflow from`: `REL_3_X_internal`
    * `Version that is being released`: the Barman version, e.g. `3.20.1`.
    * `Release date in the format 'yyyy-mm-dd'`: the Barman release date, e.g.
      `2026-09-29`.
@@ -174,10 +194,24 @@ handle the release in each piece that is involved:
    On the first couple of PRs. Once they approve the PRs, merge only those two PRs for
    now.
 
-8. Create a temporary branch, e.g. `sync-release-notes/3.20.1`. Cherry-pick the commits
-   related with release notes from the release branch, e.g. `REL_3_20_STABLE` to the
-   temporary branch (this includes the commits regarding the removal of yaml files and
-   the changes to the `RELNOTES.md` file).
+8. Create a temporary branch, e.g. `sync-release-notes/3.20.1`, from `REL_3_X_master`.
+   Cherry-pick the commits related with release notes from the release branch,
+   e.g. `REL_3_20_STABLE` to the temporary branch (this includes the commits regarding
+   the removal of yaml files and the changes to the `RELNOTES.md` file).
+
+   ```bash
+   # update the REL_3_20_STABLE branch
+   git checkout REL_3_20_STABLE
+   git pull origin REL_3_20_STABLE
+
+   # update the REL_3_X_master branch
+   git checkout REL_3_X_master
+   git pull origin REL_3_X_master
+
+   # create the sync branch from REL_3_X_master
+   git checkout -b sync-release-notes/3.20.1
+   git cherry-pick COMMIT_HASH_1 COMMIT_HASH_2 ...
+   ```
 
 9. Open a PR from `sync-release-notes/3.20.1` to `REL_3_X_master`. Ask for approval by the key
    people (John Long, Israel Barth, Gustavo Oliveira). Once approved, merge it
@@ -189,10 +223,8 @@ handle the release in each piece that is involved:
    `REL_3_20_STABLE`:
 
    * [Foundation packaging](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml)
-   * [Unit tests](https://github.com/EnterpriseDB/barman-internal/actions/workflows/main-internal.yml)
    * [Linters](https://github.com/EnterpriseDB/barman-internal/actions/workflows/linter-internal.yml)
    * [SonarQube scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml)
-   * [Black Duck scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/blackduck-scan-internal.yml)
 
    Note: fill `Use workflow from` as `REL_3_X_internal`, so it uses the workflow code from the
    `REL_3_X_internal` branch, and set the source code checkout in the workflow parameters as the
@@ -239,20 +271,14 @@ handle the release in each piece that is involved:
       git commit -sm "Version set to 3.20.1"
       ```
 
-   3. Update the following files, if necessary:
-
-      * `AUTHORS`.
-      * `README.rst`.
-      * Metadata in `pyproject.toml`
-
-   4. Commit changes and push to `origin prepare-release/3.20.1`
+   3. Push to `origin prepare-release/3.20.1`
 
       ```bash
       # push the release preparation branch, e.g. for 3.20.1
       git push origin prepare-release/3.20.1
       ```
 
-   5. Create a PR from `prepare-release/3.20.1` to the release branch, e.g.
+   4. Create a PR from `prepare-release/3.20.1` to the release branch, e.g.
       `REL_3_20_STABLE`.
 
 4. Review the PR created in the previous step and merge it into the release branch,
@@ -371,7 +397,9 @@ handle the release in each piece that is involved:
 workflows on the release tag, e.g. `release/3.20.1`.
 
 2. Update the version name in BlackDuck from `3.20.1`, which was uploaded by the
-   packaging workflow, to `release/3.20.1`, so it matches the tag name.
+   packaging workflow, to `release/3.20.1`, so it matches the tag name. To do that, access
+   the [Barman project in BlackDuck](https://enterprisedb.app.blackduck.com/api/projects/36409c3a-69f2-4a78-be0e-079c5f223011/versions?offset=0&limit=100), click on the appropriate version,
+   e.g. `3.20.1`, then click on settings and edit the name to `release/3.20.1`.
 
 3. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
    Add the tag:
