@@ -1,0 +1,34 @@
+version: 2
+updates:
+  # uv has its own native ecosystem in Dependabot; using "pip" would not
+  # correctly resolve uv.lock and the dependency-groups defined in pyproject.toml.
+  - package-ecosystem: "uv"
+    directory: "/"
+    target-branch: "REL_3_X_internal"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+
+  # These workflow scripts manage their own dependencies outside of uv,
+  # so they are not covered by the uv.lock entry above.
+  - package-ecosystem: "pip"
+    directories:
+      - "/.github/internal/workflows/barman-site"
+      - "/.github/internal/workflows/packaging"
+      - "/.github/internal/workflows/relnotes"
+    target-branch: "REL_3_X_internal"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+
+  # "/" covers .github/workflows/ but not composite actions in subdirectories;
+  # the glob is needed to also track the versioned Actions used in
+  # .github/internal/actions/.
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+      - "/.github/internal/actions/**"
+    target-branch: "REL_3_X_internal"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
