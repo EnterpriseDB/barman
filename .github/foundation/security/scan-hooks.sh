@@ -2,14 +2,31 @@
 
 set -e
 
+# The foundation-security v3 caller runs this hook on a scan runner with Python
+# 3.10 and no uv, and it has no setup steps of its own. Install uv and Python
+# 3.12 here, and put them on PATH for this hook and for the scanner steps that
+# follow (Black Duck reads DETECT_PYTHON_PATH and DETECT_UV_PATH).
+setup_python() {
+    if ! command -v uv >/dev/null 2>&1; then
+        python3 -m pip install --user --quiet uv ||
+            python3 -m pip install --user --quiet --break-system-packages uv
+        export PATH="$HOME/.local/bin:$PATH"
+        echo "$HOME/.local/bin" >>"$GITHUB_PATH"
+    fi
+    uv python install 3.12
+    PY312=$(uv python find 3.12)
+    PY312_DIR=$(dirname "$PY312")
+    export PATH="$PY312_DIR:$PATH"
+    echo "$PY312_DIR" >>"$GITHUB_PATH"
+}
+
 if [ "${FS_SCANNER}" = "blackduck" ]; then
     case "${FS_SCANNER_STAGE}" in
     "pre")
         echo "Setup for BlackDuck pre stage"
-        # Python and uv are on PATH, set up by astral-sh/setup-uv in the
-        # workflow before this hook runs.
+        setup_python
         # configure synopsys detect to use the virtualenv
-        py_v=$(which python)
+        py_v="$PY312"
         uv_v=$(which uv)
         echo "DETECT_PYTHON_PATH=$py_v" >>"$GITHUB_ENV"
         echo "DETECT_UV_PATH=$uv_v" >>"$GITHUB_ENV"
@@ -45,8 +62,7 @@ if [ "${FS_SCANNER}" = "sonarqube" ]; then
 
             echo "Create coverage report"
             mkdir -p coverage-reports
-            # Python and uv are on PATH, set up by astral-sh/setup-uv in the
-            # workflow before this hook runs.
+            setup_python
             # Install barman, all optional dependencies, and dev dependencies
             # (including pytest-cov) pinned to uv.lock.
             uv sync --locked --all-extras
