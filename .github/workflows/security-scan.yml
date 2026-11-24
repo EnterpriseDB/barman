@@ -15,8 +15,6 @@ on:
     types: [opened, synchronize, reopened]
     branches:
       - "**"
-  schedule:
-    - cron: "0 3 * * *"   # kept from the old workflow
   workflow_dispatch:
     inputs:
       release-phase:
