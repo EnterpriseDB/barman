@@ -575,9 +575,10 @@ jobs:
 
   sbom-squad-scan:
     # Scan the produced DEB/RPM artifacts with SBOM SQUAD for release builds only.
-    # Development branches and PRs continue to use the source-based BlackDuck scan
-    # in blackduck-scan-internal.yml, which serves a different purpose (early
-    # detection of dependency issues against the source tree).
+    # The source-based BlackDuck scan in security-scan-internal.yml runs on
+    # branches, PRs and tag pushes, and serves a different purpose (early
+    # detection of dependency issues against the source tree). This job scans
+    # the packaged artifacts of a release build.
     if: ${{ inputs.maturity == 'release' }}
     name: SBOM SQUAD artifact scan
     needs: [package, generate-jobs, prepare]
