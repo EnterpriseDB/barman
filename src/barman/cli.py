@@ -1812,14 +1812,14 @@ def list_files(args):
 
     # Retrieves the backup
     backup_info = parse_backup_id(server, args)
-    # A failed backup has no usable file set: WAL ranges derived from it
-    # are unbounded and the output is meaningless (see #1217).
-    if backup_info.status == BackupInfo.FAILED:
+    # The WAL segments required by a standalone backup are computed from
+    # begin_wal up to end_wal. Without end_wal the range is unbounded
+    if args.target == "standalone" and not backup_info.end_wal:
         output.error(
-            "Cannot list files of backup '%s' of server '%s': backup status is '%s'",
+            "Cannot list the files of backup '%s' of server '%s' in standalone "
+            "mode: the backup has no end_wal. The backup might be incomplete.",
             backup_info.backup_id,
             server.config.name,
-            backup_info.status,
         )
         output.close_and_exit()
     try:
