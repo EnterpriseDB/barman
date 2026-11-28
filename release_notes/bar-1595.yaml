@@ -1,0 +1,17 @@
+---
+- summary: Fix `barman list-files --target standalone` never terminating on backups
+    without `end_wal`
+  description: |
+    When a backup had no `end_wal`, for example because it failed before
+    finishing, `barman list-files --target standalone` kept printing WAL segment
+    names indefinitely until the command was interrupted. This happened because
+    there was no end boundary to compute the WAL segments required by the backup.
+
+    The command now exits with an error explaining that the backup has no
+    `end_wal` and might be incomplete. The other targets (`data`, `wal` and
+    `full`) are not affected and keep working for such backups.
+
+    Contribution from @Tyagiquamar.
+  type: bugfix
+  jira_tickets:
+    - BAR-1595
