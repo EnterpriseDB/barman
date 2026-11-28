@@ -956,14 +956,21 @@ class AzureVolumeMetadata(VolumeMetadata):
         if self._lun is None:
             raise SnapshotBackupException("Cannot resolve mounted volume: LUN unknown")
         try:
-            # This symlink path is created by the Azure linux agent on boot. It is a
-            # direct symlink to the actual device path of the attached volume. This
-            # symlink will be consistent across reboots of the VM but the device path
-            # will not. We therefore call findmnt directly on this symlink.
-            # See the following documentation for more context:
-            #   - https://learn.microsoft.com/en-us/troubleshoot/azure/virtual-machines/troubleshoot-device-names-problems#identify-disk-luns
-            lun_symlink = "/dev/disk/azure/scsi1/lun{}".format(self._lun)
-            mount_point, mount_options = cmd.findmnt(lun_symlink)
+            devices = (
+                "/dev/disk/azure/scsi1/lun%s" % self._lun,
+                "/dev/disk/azure/data/by-lun/%s" % self._lun,
+            )
+            for device in devices:
+                mount_point, mount_options = cmd.findmnt(device)
+                if mount_point is not None:
+                    break
+            else:
+                for device in devices:
+                    if cmd.exists(device):
+                        mount_point, mount_options = self._find_partition_mount(
+                            cmd, device
+                        )
+                        break
         except CommandException as e:
             raise SnapshotBackupException(
                 "Error finding mount point for volume with lun %s: %s" % (self._lun, e)
@@ -974,6 +981,40 @@ class AzureVolumeMetadata(VolumeMetadata):
             )
         self._mount_point = mount_point
         self._mount_options = mount_options
+
+    def _find_partition_mount(self, cmd, device):
+        # A snapshot records a single mount point and its options. With several
+        # partitions a different partition mounted at the same path on the
+        # recovery VM would satisfy that check, even if only one is mounted.
+        if (
+            cmd.cmd(
+                "lsblk",
+                args=(
+                    "--paths",
+                    "--noheadings",
+                    "--raw",
+                    "--output",
+                    "NAME,TYPE",
+                    device,
+                ),
+            )
+            != 0
+        ):
+            raise SnapshotBackupException(
+                "Could not list block devices for volume with lun %s: %s"
+                % (self._lun, cmd.get_last_output()[1])
+            )
+        output, _ = cmd.get_last_output()
+        children = output.splitlines()[1:]
+        if len(children) > 1:
+            raise SnapshotBackupException(
+                "Cannot identify a single partition for volume with lun %s" % self._lun
+            )
+        if children:
+            path, device_type = children[0].split()
+            if device_type == "part":
+                return cmd.findmnt(path)
+        return None, None
 
     @property
     def source_snapshot(self):
