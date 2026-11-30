@@ -1692,8 +1692,8 @@ class JsonOutputWriter(ConsoleOutputWriter):
         output["server_information"] = dict(
             data_checksums=data["data_checksums"],
             summarize_wal=data["summarize_wal"],
-            whpg_dbid=data["whpg_dbid"],
-            whpg_version=data["whpg_version"],
+            whpg_dbid=data.get("whpg_dbid"),
+            whpg_version=data.get("whpg_version"),
         )
 
         cluster_size = data.get("cluster_size")
