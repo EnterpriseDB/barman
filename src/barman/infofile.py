@@ -600,7 +600,7 @@ class BackupInfo(FieldListFile):
     #: Barman detects the "backup_version" based on directory structure:
     #: ``pgdata`` -> 1, ``data`` -> 2 (default).
 
-    _hide_if_null = ("backup_name", "snapshots_info")
+    _hide_if_null = ("backup_name", "snapshots_info", "whpg_dbid", "whpg_version")
 
     def __init__(self, backup_id, **kwargs):
         """

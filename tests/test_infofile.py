@@ -816,7 +816,13 @@ class TestBackupInfo(object):
         b_info.save()
         loaded = LocalBackupInfo(server, backup_id="fake_name")
 
-        # THEN the metadata is the same as before saving
+        # THEN the fields are only written for WarehousePG, so older versions
+        # can still read backups of other PostgreSQL instances
+        content = open(b_info.filename).read()
+        assert ("whpg_dbid=" in content) is is_whpg
+        assert ("whpg_version=" in content) is is_whpg
+
+        # AND the metadata is the same as before saving
         assert loaded.is_whpg is is_whpg
         assert loaded.whpg_dbid == (3 if is_whpg else None)
         assert loaded.whpg_version == (70000 if is_whpg else None)
