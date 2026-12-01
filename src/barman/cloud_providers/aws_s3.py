@@ -380,11 +380,10 @@ class S3CloudInterface(CloudInterface):
                 return False
             # Permission denied
             if error_code in ("AccessDenied", "Forbidden", "403"):
-                # Otherwise, HeadBucket may have been denied because the credentials
-                # are only allowed to list objects under the destination prefix
-                # (HeadBucket requires bucket-wide s3:ListBucket), so fall back to a
-                # prefix-scoped listing and re-raise the original error if that
-                # fails as well
+                # HeadBucket requires bucket-wide s3:ListBucket, so it may be
+                # denied to credentials which are only allowed to list objects
+                # under the destination prefix. Fall back to a prefix-scoped
+                # listing before reporting the error
                 prefix = self.path.rstrip("/") + "/" if self.path else ""
                 _logger.debug(
                     "HeadBucket failed on bucket '%s' (%s), falling back to "
@@ -397,9 +396,15 @@ class S3CloudInterface(CloudInterface):
                     self.s3.meta.client.list_objects_v2(
                         Bucket=self.bucket_name, Prefix=prefix, MaxKeys=1
                     )
-                except ClientError:
-                    raise exc
-                return True
+                    return True
+                except ClientError as list_exc:
+                    _logger.debug("ListObjectsV2 fallback failed: %s", list_exc)
+                raise CloudProviderError(
+                    "Permission denied when accessing bucket '%s'. "
+                    "Verify that the configured credentials have sufficient "
+                    "permissions: %s"
+                    % (self.bucket_name, exc.response["Error"]["Message"])
+                )
             # Bad request - some S3-compatible providers (e.g. IBM COS) return
             # 400 instead of 403 when credentials are invalid or misconfigured
             if error_code == "400":
