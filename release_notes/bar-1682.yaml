@@ -1,0 +1,15 @@
+---
+- summary: Fix `backup.info` files written by 3.21.0 not being readable by older Barman versions
+  description: |
+    Barman 3.21.0 wrote the `whpg_dbid` and `whpg_version` (WarehousePG metadata)
+    fields as `None` in every `backup.info` file, including backups of plain PostgreSQL
+    servers. Older versions do not know these fields so a backup taken with 3.21.0
+    could not be read by them.
+
+    These fields are now only written for WarehousePG backups, so `backup.info`
+    files of plain PostgreSQL backups can be read by older versions again.
+
+    Files already written by 3.21.0 are not rewritten on upgrade.
+  type: bugfix
+  jira_tickets:
+    - BAR-1682
