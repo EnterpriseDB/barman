@@ -588,7 +588,8 @@ jobs:
     with:
       release-phase: release-candidate
       ref: ${{ inputs.barman-ref }}
-      version: ${{ fromJson(needs.prepare.outputs.version) }}
+      # Lantern names Barman releases after the tag (release/3.21.0).
+      version: release/${{ fromJson(needs.prepare.outputs.version) }}
     secrets: inherit
 
   publish:
