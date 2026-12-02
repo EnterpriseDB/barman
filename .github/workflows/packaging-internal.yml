@@ -573,59 +573,23 @@ jobs:
           script: |
             bash /home/runner/packaging-config/smoke-tests/foundation-smoke-tests.sh
 
-  sbom-squad-scan:
-    # Scan the produced DEB/RPM artifacts with SBOM SQUAD for release builds only.
-    # The source-based BlackDuck scan in security-scan-internal.yml runs on
-    # branches, PRs and tag pushes, and serves a different purpose (early
-    # detection of dependency issues against the source tree). This job scans
-    # the packaged artifacts of a release build.
+  security-scan:
+    # Release builds hand the barman source at the packaged ref to Watchtower
+    # as the release candidate. Branch, PR and tag scans run in
+    # security-scan-internal.yml.
     if: ${{ inputs.maturity == 'release' }}
-    name: SBOM SQUAD artifact scan
-    needs: [package, generate-jobs, prepare]
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y rpm2cpio
-
-      - name: Retrieve packages
-        uses: actions/download-artifact@v8
-        with:
-          pattern: builds-*
-          merge-multiple: "true"
-          path: packages
-
-      - name: Extract builds
-        shell: bash
-        run: |
-          cd packages || exit
-          find . -type f -name "*.rpm" -exec bash -c \
-            'echo "Extracting $1..."; cd "$(dirname "$1")" && rpm2cpio "$(basename "$1")" | cpio -idmv' \
-            _ {} \;
-          find . -type f -name "*.deb" -exec bash -c \
-            'echo "Extracting $1..."; cd "$(dirname "$1")" && dpkg -x "$(basename "$1")" ./' \
-            _ {} \;
-
-      - name: Login to GitHub Container Registry
-        shell: bash
-        run: echo "${{ env.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-
-      - name: Strip quotes from version
-        id: strip-quotes
-        run: echo "version=$(echo '${{ needs.prepare.outputs.version }}' | sed 's/"//g')" >> "$GITHUB_OUTPUT"
-
-      - name: Run bom-squad
-        uses: EnterpriseDB/bom-squad-action@v1
-        with:
-          cloudsmith-token: ${{ secrets.CLOUDSMITH_READ_ALL }}
-          blackduck-token: ${{ secrets.BLACKDUCK_API_TOKEN }}
-          command-type: "generate"
-          scan-type: "dir"
-          scan-source: "packages"
-          additional-args: "--source-name='barman-${{ steps.strip-quotes.outputs.version }}' --source-version='${{ steps.strip-quotes.outputs.version }}'"
-          blackduck-project: ${{ github.event.repository.name }}
-          blackduck-version: ${{ steps.strip-quotes.outputs.version }}
+    name: Release-candidate security scan
+    needs: prepare
+    permissions:
+      id-token: write
+      contents: read
+      packages: read
+    uses: EnterpriseDB/foundation-security/.github/workflows/security-scan-reusable.yml@stable
+    with:
+      release-phase: release-candidate
+      ref: ${{ inputs.barman-ref }}
+      version: ${{ fromJson(needs.prepare.outputs.version) }}
+    secrets: inherit
 
   publish:
     # Only run packaging for non-PR events or PRs with 'run-packaging' label.
