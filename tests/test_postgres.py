@@ -227,6 +227,51 @@ class TestPostgres(object):
         assert server.postgres.server_txt_version == "10.18"
 
     @pytest.mark.parametrize(
+        ("server_version", "expected_major_version"),
+        [
+            (90405, "9.4"),
+            (100018, "10"),
+            (140000, "14"),
+            (180007, "18"),
+            (190000, "19"),
+        ],
+    )
+    @patch("barman.postgres.PostgreSQLConnection.connect")
+    def test_server_major_version(
+        self, conn_mock, server_version, expected_major_version
+    ):
+        """
+        Verify server_major_version is calculated from the numeric version of the
+        server, and not from the text returned by ``SELECT version()``.
+        """
+        # GIVEN a server whose version text has three components, like the PGE 19
+        # snapshots
+        server = build_real_server()
+        conn_mock.return_value.server_version = server_version
+        cursor_mock = conn_mock.return_value.cursor.return_value
+        cursor_mock.fetchone.return_value = (
+            "PostgreSQL 19.0.0 (EDB Postgres Extended Server 19.0.0) on "
+            "x86_64-pc-linux-gnu, compiled by gcc, 64-bit",
+        )
+
+        # WHEN the major version is requested
+        # THEN it is the one of the numeric version
+        assert server.postgres.server_major_version == expected_major_version
+
+    @patch("barman.postgres.PostgreSQLConnection.connect")
+    def test_server_major_version_connection_error(self, conn_mock):
+        """
+        Verify server_major_version is None when the connection fails.
+        """
+        # GIVEN a server which cannot be connected to
+        server = build_real_server()
+        conn_mock.side_effect = PostgresConnectionError
+
+        # WHEN the major version is requested
+        # THEN it is None
+        assert server.postgres.server_major_version is None
+
+    @pytest.mark.parametrize(
         ("int_version", "expected_str_version"),
         [(90600, "9.6.0"), (102200, "10.0"), (140000, "14.0"), (150000, "15.0")],
     )
