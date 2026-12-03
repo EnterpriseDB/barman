@@ -297,14 +297,27 @@ class PostgreSQL(with_metaclass(ABCMeta, RemoteStatusMixin)):
     @property
     def server_major_version(self):
         """
-        PostgreSQL major version (calculated from server_txt_version)
+        PostgreSQL major version (calculated from server_version)
+
+        .. note::
+            It is calculated from the numeric version, and not from
+            :attr:`server_txt_version`, because the latter may come from the text
+            that the server reports on ``SELECT version()``, whose format is not the
+            same across flavours (e.g. ``19.0.0`` in the PGE 19 snapshots). The
+            major version is used, among others, to match the ``PG_<major>_*``
+            directory of the tablespaces when copying them with rsync.
 
         :rtype: str|None
         """
-        result = self.server_txt_version
-        if result is not None:
-            return simplify_version(result)
-        return None
+        try:
+            return simplify_version(
+                self.int_version_to_string_version(self.server_version)
+            )
+        except PostgresConnectionError as e:
+            _logger.debug(
+                "Error retrieving PostgreSQL version: %s", force_str(e).strip()
+            )
+            return None
 
     def is_minimal_postgres_version(self):
         """Checks if postgres version has at least minimal version"""
