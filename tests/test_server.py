@@ -5634,6 +5634,19 @@ class TestCheckStrategy(object):
     def test_get_backup_cloud_interface(self):
         pass
 
+    def test_get_shared_backup_cloud_interface(self):
+        # GIVEN a server whose backup cloud interface is built on demand
+        server = build_real_server()
+        with patch.object(
+            server, "get_backup_cloud_interface", side_effect=lambda: Mock()
+        ) as mock_get:
+            # WHEN the shared interface is asked for several times
+            first = server.get_shared_backup_cloud_interface()
+            second = server.get_shared_backup_cloud_interface()
+        # THEN it is built only once, and the same object is returned
+        assert first is second
+        mock_get.assert_called_once_with()
+
 
 class TestExportBackup(object):
     """Test class for Server.export_backup."""
