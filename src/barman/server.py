@@ -676,6 +676,22 @@ class Server(RemoteStatusMixin):
             self.config, cloud_provider, self.config.basebackups_directory
         )
 
+    def get_shared_backup_cloud_interface(self):
+        """
+        Get the cloud interface for backup storage, created once for this server.
+
+        Every call to :meth:`get_backup_cloud_interface` creates a new cloud client.
+        The backup catalog builds one :class:`barman.infofile.CloudLocalBackupInfo`
+        per backup, which only uses the interface path and, when saving, a single
+        upload: sharing one interface keeps the cost of loading the catalog
+        independent of the number of backups.
+
+        :returns CloudInterface|None: the cloud interface object, if configured
+        """
+        if not hasattr(self, "_shared_backup_cloud_interface"):
+            self._shared_backup_cloud_interface = self.get_backup_cloud_interface()
+        return self._shared_backup_cloud_interface
+
     def check(self, check_strategy=__default_check_strategy):
         """
         Implements the 'server check' command and makes sure SSH and PostgreSQL

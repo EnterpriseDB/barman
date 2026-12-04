@@ -1363,8 +1363,10 @@ class CloudLocalBackupInfo(LocalBackupInfo):
         """
         Initialize the CloudLocalBackupInfo object.
         """
-        self._backup_cloud_interface = server.get_backup_cloud_interface()
-        self._wal_cloud_interface = server.get_wal_cloud_interface()
+        # One interface shared by all the backups of the server: the catalog builds
+        # one CloudLocalBackupInfo per backup, and each new interface creates its own
+        # cloud client (about 20 MiB for S3).
+        self._backup_cloud_interface = server.get_shared_backup_cloud_interface()
         super(CloudLocalBackupInfo, self).__init__(server, *args, **kwargs)
         if not os.path.exists(self.get_filename()):
             # If not present locally, check the backup manager's cache

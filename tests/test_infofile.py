@@ -1787,17 +1787,17 @@ class TestCloudLocalBackupInfo:
     )
     @patch("barman.infofile.LocalBackupInfo.__init__", return_value=None)
     def test__init__(self, mock_parent_init, mock_get_filename, mock_exists):
-        # Mock the server and its methods to return mock cloud interfaces
-        backup_cloud_interface, wal_cloud_interface = mock.Mock(), mock.Mock()
+        # Mock the server and its method to return a mock cloud interface
+        backup_cloud_interface = mock.Mock()
         server = mock.Mock(
-            get_backup_cloud_interface=lambda: backup_cloud_interface,
-            get_wal_cloud_interface=lambda: wal_cloud_interface,
+            get_shared_backup_cloud_interface=lambda: backup_cloud_interface,
         )
         # WHEN initializing CloudLocalBackupInfo
         backup_info = CloudLocalBackupInfo(server)
-        # THEN the backup and wal cloud interfaces are set from the server
+        # THEN the backup cloud interface is the server's shared one
         assert backup_info._backup_cloud_interface == backup_cloud_interface
-        assert backup_info._wal_cloud_interface == wal_cloud_interface
+        # AND no WAL cloud interface is created
+        server.get_wal_cloud_interface.assert_not_called()
         # AND the parent __init__ method is called
         mock_parent_init.assert_called_once_with(server)
 
@@ -1945,7 +1945,7 @@ class TestCloudLocalBackupInfo:
             },
         )
         server.use_backup_cloud_storage = True
-        server.get_backup_cloud_interface = mock.Mock(
+        server.get_shared_backup_cloud_interface = mock.Mock(
             return_value=mock.Mock(path="barman-backups")
         )
 
@@ -1962,23 +1962,23 @@ class TestCloudLocalBackupInfo:
         backup_info = CloudLocalBackupInfo(server, backup_id="orphan_backup")
         backup_info.status = BackupInfo.DONE
         # Mock the cloud interface to return no file on the backup path
-        server.get_backup_cloud_interface.return_value.list_bucket.return_value = []
+        server.get_shared_backup_cloud_interface.return_value.list_bucket.return_value = []
         assert backup_info.is_orphan is True
-        server.get_backup_cloud_interface.return_value.list_bucket.assert_called_with(
+        server.get_shared_backup_cloud_interface.return_value.list_bucket.assert_called_with(
             prefix="barman-backups/main/base/orphan_backup/"
         )
 
-        server.get_backup_cloud_interface.reset_mock()
+        server.get_shared_backup_cloud_interface.reset_mock()
 
         # Case 3: Not orphan (backup.info and other files exists)
         backup_info = CloudLocalBackupInfo(server, backup_id="not_orphan_backup2")
         backup_info.status = BackupInfo.DONE
         # Mock the cloud interface to return some file on the backup path
-        server.get_backup_cloud_interface.return_value.list_bucket.return_value = [
+        server.get_shared_backup_cloud_interface.return_value.list_bucket.return_value = [
             "barman-backups/fake_backup_id/random_file",
         ]
         assert backup_info.is_orphan is False
-        server.get_backup_cloud_interface.return_value.list_bucket.assert_called_with(
+        server.get_shared_backup_cloud_interface.return_value.list_bucket.assert_called_with(
             prefix="barman-backups/main/base/not_orphan_backup2/"
         )
 
