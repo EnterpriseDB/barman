@@ -824,10 +824,12 @@ def redact_passwords(text):
     """
 
     # Remove passwords as found in key/value connection strings
-    text = re.sub("password=('(\\'|[^'])+'|[^ '\"]*)", "password=*REDACTED*", text)
+    text = re.sub(
+        r"password[ \t]*=[ \t]*('(\\'|[^'])+'|[^ '\"]*)", "password=*REDACTED*", text
+    )
 
     # Remove passwords in connection URLs
-    text = re.sub(r"(?<=postgresql:\/\/)([^ :@]+:)([^ :@]+)?@", r"\1*REDACTED*@", text)
+    text = re.sub(r"(postgres(?:ql)?:\/\/[^ :@]+:)([^ :@]+)?@", r"\1*REDACTED*@", text)
 
     return text
 

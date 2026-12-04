@@ -22,7 +22,7 @@ import mock
 import pytest
 
 from barman.clients import cloud_backup
-from barman.exceptions import ConfigurationException
+from barman.exceptions import ConfigurationException, PostgresConnectionError
 
 EXAMPLE_BACKUP_DIR = "/path/to/backup"
 EXAMPLE_BACKUP_ID = "20210707T132804"
@@ -664,6 +664,347 @@ class TestCloudBackup(object):
         # THEN CloudBackupUploader receives the expected keepalive_interval
         _, kwargs = uploader_mock.call_args
         assert kwargs["keepalive_interval"] == expected_keepalive_interval
+
+    @mock.patch("barman.clients.cloud_backup.StandbyPostgreSQLConnection")
+    @mock.patch("barman.clients.cloud_backup.PostgreSQLConnection")
+    @mock.patch("barman.clients.cloud_backup.get_cloud_interface")
+    @mock.patch("barman.clients.cloud_backup.CloudBackupUploader")
+    def test_primary_conninfo_uses_standby_connection(
+        self,
+        uploader_mock,
+        _cloud_interface_mock,
+        postgres_connection,
+        standby_postgres_connection,
+        _rmtree_mock,
+        _tempfile_mock,
+        caplog,
+    ):
+        """
+        Verify --primary-conninfo constructs StandbyPostgreSQLConnection after
+        primary pre-flight checks, closes the pre-flight primary connection,
+        and never logs credentials.
+        """
+        primary_conninfo = (
+            "host=primary.example port=5432 user=barman "
+            "password=supersecret dbname=postgres"
+        )
+        probe_conn = postgres_connection.return_value
+        probe_conn.is_in_recovery = True
+        standby_conn = standby_postgres_connection.return_value
+        standby_conn.primary.is_in_recovery = False
+        standby_conn.primary.has_backup_privileges = True
+        standby_conn.get_systemid.return_value = "7000000000000000001"
+        standby_conn.primary.get_systemid.return_value = "7000000000000000001"
+
+        # WHEN barman-cloud-backup runs with --primary-conninfo against a standby
+        cloud_backup.main(
+            [
+                "cloud_storage_url",
+                "test_server",
+                "--primary-conninfo",
+                primary_conninfo,
+                "-vv",
+            ]
+        )
+
+        # THEN the probe connection is closed and StandbyPostgreSQLConnection is used
+        probe_conn.close.assert_called_once_with()
+        standby_postgres_connection.assert_called_once_with(
+            "dbname=postgres",
+            primary_conninfo,
+            immediate_checkpoint=False,
+            application_name="barman_cloud_backup",
+        )
+        standby_conn.connect.assert_called_once_with()
+        # AND primary pre-flight ran and closed the temporary primary connection
+        standby_conn.primary.connect.assert_called_once_with()
+        standby_conn.get_systemid.assert_called_once_with()
+        standby_conn.primary.get_systemid.assert_called_once_with()
+        standby_conn.primary.close.assert_called_once_with()
+        # AND CloudBackupUploader ran with the standby connection and closed it after
+        _, kwargs = uploader_mock.call_args
+        assert kwargs["postgres"] is standby_conn
+        uploader_mock.return_value.backup.assert_called_once_with()
+        standby_conn.close.assert_called_once_with()
+        # AND credentials are never logged
+        assert "supersecret" not in caplog.text
+        assert "primary.example" not in caplog.text
+
+    @mock.patch("barman.clients.cloud_backup.StandbyPostgreSQLConnection")
+    @mock.patch("barman.clients.cloud_backup.PostgreSQLConnection")
+    @mock.patch("barman.clients.cloud_backup.get_cloud_interface")
+    @mock.patch("barman.clients.cloud_backup.CloudBackupUploader")
+    def test_primary_conninfo_ignored_when_target_not_in_recovery(
+        self,
+        uploader_mock,
+        _cloud_interface_mock,
+        postgres_connection,
+        standby_postgres_connection,
+        _rmtree_mock,
+        _tempfile_mock,
+        caplog,
+    ):
+        """Verify --primary-conninfo is ignored with a warning when target is a primary."""
+        primary_conninfo = (
+            "host=primary.example port=5432 user=barman password=supersecret"
+        )
+        postgres_connection.return_value.is_in_recovery = False
+
+        # WHEN barman-cloud-backup runs with --primary-conninfo against a primary
+        cloud_backup.main(
+            [
+                "cloud_storage_url",
+                "test_server",
+                "--primary-conninfo",
+                primary_conninfo,
+                "-vv",
+            ]
+        )
+
+        # THEN StandbyPostgreSQLConnection is never constructed and target connects once
+        standby_postgres_connection.assert_not_called()
+        postgres_connection.assert_called_once_with(
+            "dbname=postgres",
+            False,
+            application_name="barman_cloud_backup",
+        )
+        postgres_connection.return_value.connect.assert_called_once_with()
+        _, kwargs = uploader_mock.call_args
+        assert kwargs["postgres"] is postgres_connection.return_value
+        # AND a warning is logged without leaking --primary-conninfo
+        assert "not in recovery" in caplog.text
+        assert "supersecret" not in caplog.text
+        assert "primary.example" not in caplog.text
+
+    @mock.patch("barman.clients.cloud_backup.StandbyPostgreSQLConnection")
+    @mock.patch("barman.clients.cloud_backup.PostgreSQLConnection")
+    @mock.patch("barman.clients.cloud_backup.get_cloud_interface")
+    @mock.patch("barman.clients.cloud_backup.CloudBackupUploader")
+    def test_primary_conninfo_target_recovery_unknown_fails_closed(
+        self,
+        uploader_mock,
+        _cloud_interface_mock,
+        postgres_connection,
+        standby_postgres_connection,
+        _rmtree_mock,
+        _tempfile_mock,
+        caplog,
+    ):
+        """Verify unknown target recovery state fails closed and closes postgres."""
+        postgres_connection.return_value.is_in_recovery = None
+
+        # WHEN barman-cloud-backup runs with --primary-conninfo and target state is unknown
+        with pytest.raises(SystemExit) as exc:
+            cloud_backup.main(
+                [
+                    "cloud_storage_url",
+                    "test_server",
+                    "--primary-conninfo",
+                    "host=primary.example password=supersecret dbname=postgres",
+                    "-vv",
+                ]
+            )
+
+        # THEN it exits with OperationErrorExit, closes postgres, and skips backup
+        assert exc.value.code == 1
+        postgres_connection.return_value.close.assert_called_once_with()
+        standby_postgres_connection.assert_not_called()
+        uploader_mock.return_value.backup.assert_not_called()
+        assert (
+            "Cannot connect to postgres: unable to verify server recovery state"
+            in caplog.text
+        )
+        assert "supersecret" not in caplog.text
+        assert "primary.example" not in caplog.text
+
+    @pytest.mark.parametrize(
+        "primary_conninfo",
+        (
+            "",
+            "   ",
+            "host=primary.example password=supersecret badtoken",
+            "postgres://barman:supersecret@primary.example:5432/postgres",
+        ),
+    )
+    @mock.patch("barman.clients.cloud_backup.get_cloud_interface")
+    @mock.patch("barman.clients.cloud_backup.CloudBackupUploader")
+    def test_primary_conninfo_invalid_dsn_rejected(
+        self,
+        uploader_mock,
+        _cloud_interface_mock,
+        _rmtree_mock,
+        _tempfile_mock,
+        primary_conninfo,
+        caplog,
+    ):
+        """Verify empty or invalid --primary-conninfo fails closed without leaking it."""
+        # WHEN barman-cloud-backup runs with invalid --primary-conninfo
+        with pytest.raises(SystemExit) as exc:
+            cloud_backup.main(
+                [
+                    "cloud_storage_url",
+                    "test_server",
+                    "--primary-conninfo",
+                    primary_conninfo,
+                    "-vv",
+                ]
+            )
+
+        # THEN it exits with GeneralErrorExit and never starts a backup
+        assert exc.value.code == 4
+        uploader_mock.return_value.backup.assert_not_called()
+        # AND neither credentials nor host appear in logs
+        assert "supersecret" not in caplog.text
+        assert "primary.example" not in caplog.text
+
+    @pytest.mark.parametrize(
+        (
+            "primary_connect_error",
+            "primary_in_recovery",
+            "has_backup_privileges",
+            "standby_systemid",
+            "primary_systemid",
+            "expected_error",
+        ),
+        (
+            (
+                PostgresConnectionError(
+                    "could not connect to postgres://barman:supersecret@primary.example/postgres"
+                ),
+                False,
+                True,
+                "7000000000000000001",
+                "7000000000000000001",
+                "Cannot connect to primary postgres",
+            ),
+            (
+                PostgresConnectionError("bad password = supersecret"),
+                False,
+                True,
+                "7000000000000000001",
+                "7000000000000000001",
+                "Cannot connect to primary postgres",
+            ),
+            (
+                None,
+                True,
+                True,
+                "7000000000000000001",
+                "7000000000000000001",
+                "points to a standby server",
+            ),
+            (
+                None,
+                None,
+                True,
+                "7000000000000000001",
+                "7000000000000000001",
+                "unable to verify primary server recovery state",
+            ),
+            (
+                None,
+                False,
+                False,
+                "7000000000000000001",
+                "7000000000000000001",
+                "missing required backup privileges",
+            ),
+            (
+                None,
+                False,
+                None,
+                "7000000000000000001",
+                "7000000000000000001",
+                "missing required backup privileges",
+            ),
+            (
+                None,
+                False,
+                True,
+                "7000000000000000001",
+                "7000000000000000002",
+                "Primary postgres system identifier does not match standby server",
+            ),
+            (
+                None,
+                False,
+                True,
+                None,
+                "7000000000000000001",
+                "Cannot verify system identifier",
+            ),
+            (
+                None,
+                False,
+                True,
+                "7000000000000000001",
+                None,
+                "Cannot verify system identifier",
+            ),
+            (
+                None,
+                False,
+                True,
+                None,
+                None,
+                "Cannot verify system identifier",
+            ),
+        ),
+    )
+    @mock.patch("barman.clients.cloud_backup.StandbyPostgreSQLConnection")
+    @mock.patch("barman.clients.cloud_backup.PostgreSQLConnection")
+    @mock.patch("barman.clients.cloud_backup.get_cloud_interface")
+    @mock.patch("barman.clients.cloud_backup.CloudBackupUploader")
+    def test_primary_conninfo_preflight_failure_fails_closed(
+        self,
+        uploader_mock,
+        _cloud_interface_mock,
+        postgres_connection,
+        standby_postgres_connection,
+        _rmtree_mock,
+        _tempfile_mock,
+        primary_connect_error,
+        primary_in_recovery,
+        has_backup_privileges,
+        standby_systemid,
+        primary_systemid,
+        expected_error,
+        caplog,
+    ):
+        """
+        Verify primary pre-flight failures (connect, role, privileges, system ID)
+        fail closed, close the standby connection, and redact passwords in logs.
+        """
+        postgres_connection.return_value.is_in_recovery = True
+        standby_conn = standby_postgres_connection.return_value
+        standby_conn.primary.is_in_recovery = primary_in_recovery
+        standby_conn.primary.has_backup_privileges = has_backup_privileges
+        standby_conn.get_systemid.return_value = standby_systemid
+        standby_conn.primary.get_systemid.return_value = primary_systemid
+        if primary_connect_error is not None:
+            standby_conn.primary.connect.side_effect = primary_connect_error
+
+        # WHEN barman-cloud-backup runs with a failing primary pre-flight
+        with pytest.raises(SystemExit) as exc:
+            cloud_backup.main(
+                [
+                    "cloud_storage_url",
+                    "test_server",
+                    "--primary-conninfo",
+                    "host=primary.example password=supersecret dbname=postgres",
+                    "-vv",
+                ]
+            )
+
+        # THEN it exits with OperationErrorExit, closes standby, and skips backup
+        assert exc.value.code == 1
+        standby_conn.close.assert_called_once_with()
+        uploader_mock.return_value.backup.assert_not_called()
+        assert expected_error in caplog.text
+        # AND passwords never appear in logs
+        assert "supersecret" not in caplog.text
+        if primary_connect_error is None:
+            assert "primary.example" not in caplog.text
 
 
 @mock.patch("barman.clients.cloud_backup.tempfile")

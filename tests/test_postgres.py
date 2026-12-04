@@ -17,6 +17,7 @@
 # along with Barman.  If not, see <http://www.gnu.org/licenses/>.
 
 import datetime
+import multiprocessing
 import time
 from multiprocessing import Queue
 from unittest.mock import MagicMock
@@ -29,6 +30,7 @@ from testing_helpers import build_real_server
 
 from barman.exceptions import (
     BackupFunctionsAccessRequired,
+    ConninfoException,
     PostgresCheckpointPrivilegesRequired,
     PostgresConnectionError,
     PostgresConnectionLost,
@@ -2489,6 +2491,76 @@ class TestStandbyPostgreSQLConnection(object):
 
         # AND mock_done_q.put is called exactly once with the argument True
         mock_done_q.put.assert_called_once_with(True)
+
+    @pytest.mark.parametrize(
+        "stop_fun", ("stop_concurrent_backup", "stop_exclusive_backup")
+    )
+    @patch("barman.postgres.Queue")
+    @patch("barman.postgres.Process")
+    @patch("barman.postgres.PostgreSQLConnection")
+    @patch("barman.postgres.super")
+    def test_stop_backup_cleans_up_wal_switch_process_on_error(
+        self, mock_super, _mock_psql_conn, mock_process, mock_queue, stop_fun
+    ):
+        """Verify the background WAL switch process is stopped if stop_backup raises."""
+        # GIVEN a standby connection whose stop_backup call raises PostgresException
+        mock_standby_conn = mock_super.return_value
+        setattr(
+            mock_standby_conn,
+            stop_fun,
+            Mock(side_effect=PostgresException("statement timeout")),
+        )
+        mock_done_q = mock_queue.return_value
+        standby = StandbyPostgreSQLConnection(
+            self._standby_conninfo, self._primary_conninfo
+        )
+
+        # WHEN stop_{concurrent,exclusive}_backup is called
+        # THEN the exception propagates
+        with pytest.raises(PostgresException):
+            getattr(standby, stop_fun)()
+
+        # AND the background WAL switch process was still stopped and joined
+        mock_done_q.put.assert_called_once_with(True)
+        mock_process.return_value.join.assert_called_once_with()
+
+    def test_start_wal_switch_uses_fork_context(self):
+        """
+        Verify _start_wal_switch uses the fork multiprocessing context so the
+        standby connection does not need to be pickled on Python 3.14+.
+        """
+        fork_process_cls = multiprocessing.get_context("fork").Process
+        standby = StandbyPostgreSQLConnection(
+            self._standby_conninfo, self._primary_conninfo
+        )
+
+        with patch.object(fork_process_cls, "start") as mock_start:
+            standby._start_wal_switch()
+
+        try:
+            mock_start.assert_called_once_with()
+            assert isinstance(standby.switch_wal_proc, fork_process_cls)
+            assert standby.switch_wal_proc._start_method == "fork"
+            assert standby.switch_wal_proc._target == standby.switch_wal_in_background
+        finally:
+            standby.done_q.close()
+
+    @pytest.mark.parametrize(
+        "dsn",
+        (
+            "host=primary password=supersecret invalid",
+            "host=primary password = supersecret invalid",
+            "postgres://barman:supersecret@primary:5432/postgres",
+            "postgresql://barman:supersecret@primary:5432/postgres",
+        ),
+    )
+    def test_invalid_conninfo_redacts_password(self, dsn):
+        """Verify invalid DSN error redacts passwords across key=value and URI forms."""
+        with pytest.raises(ConninfoException) as exc:
+            PostgreSQLConnection(dsn)
+
+        assert "supersecret" not in str(exc.value)
+        assert "*REDACTED*" in str(exc.value)
 
 
 class TestPostgresKeepAlive(object):
