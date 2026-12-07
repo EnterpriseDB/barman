@@ -1,0 +1,72 @@
+; Barman, Backup and Recovery Manager for PostgreSQL
+; https://www.pgbarman.org/ - https://www.enterprisedb.com/
+;
+; Template configuration file for a server using the snapshot
+; backup method: base backups are snapshots of the storage volumes of a
+; PostgreSQL server running in a cloud provider (AWS, Azure or GCP).
+;
+; Not supported with this backup method: backup_compression, bandwidth_limit,
+; tablespace_bandwidth_limit, network_compression, parallel_jobs and
+; reuse_backup.
+;
+
+[snapshot]
+; Human readable description
+description =  "Example of PostgreSQL Database (Snapshot)"
+
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; SSH options (mandatory)
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; Used to find where the disks are mounted in the compute instance
+ssh_command = ssh postgres@pg
+
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; PostgreSQL connection string (mandatory)
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+conninfo = host=pg user=barman dbname=postgres
+
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; Backup settings (via snapshots of the storage volumes)
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+backup_method = snapshot
+; Cloud provider: possible values are aws, azure, gcp (mandatory)
+snapshot_provider = aws
+; Compute instance running PostgreSQL (mandatory): its name or, on AWS, its ID
+snapshot_instance = INSTANCE_NAME
+; Comma-separated list of the disks to snapshot (mandatory): names or, on AWS, IDs.
+; It must include all the disks storing PostgreSQL data, including tablespaces
+snapshot_disks = DISK_NAME1,DISK_NAME2
+; Identify the standard behavior for backup operations: possible values are
+; exclusive_backup, concurrent_backup (default)
+; concurrent_backup is the preferred method
+backup_options = concurrent_backup
+
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; Provider specific settings
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; AWS (snapshot_provider = aws)
+;aws_region = us-east-1
+;aws_profile = barman
+;aws_await_snapshots_timeout = 3600
+
+; Azure (snapshot_provider = azure)
+; azure_subscription_id is mandatory. azure_resource_group is the one holding the
+; instance and the disks
+;azure_subscription_id = AZURE_SUBSCRIPTION_ID
+;azure_resource_group = AZURE_RESOURCE_GROUP
+; Credential type: possible values are default, azure-cli, managed-identity
+;azure_credential = default
+
+; GCP (snapshot_provider = gcp)
+; gcp_project is mandatory. gcp_zone is the zone of the instance and the disks
+;gcp_project = GCP_PROJECT_ID
+;gcp_zone = ZONE
+
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; Continuous WAL archiving (via 'archive_command')
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+archiver = on
+;archiver_batch_size = 50
+
+; PATH setting for this server
+;path_prefix = "/usr/pgsql-12/bin"

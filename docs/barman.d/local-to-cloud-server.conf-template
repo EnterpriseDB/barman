@@ -1,0 +1,62 @@
+; Barman, Backup and Recovery Manager for PostgreSQL
+; https://www.pgbarman.org/ - https://www.enterprisedb.com/
+;
+; Template configuration file for a server using the local-to-cloud
+; backup method: Barman reads PGDATA from the local filesystem and uploads
+; the backup directly to cloud object storage (AWS S3 or S3-compatible).
+;
+; Requirements:
+; - Barman must run on the same host as PostgreSQL, as the owner of the cluster
+;   (set 'barman_user' in the global section of barman.conf).
+; - AWS credentials (or credentials of an S3-compatible storage) must be
+;   available to the user running Barman.
+;
+
+[local-to-cloud]
+; Human readable description
+description =  "Example of PostgreSQL Database (Local-to-Cloud)"
+
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; PostgreSQL connection string (mandatory)
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+conninfo = host=localhost user=barman dbname=postgres
+
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; Backup settings (uploaded directly to the cloud)
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+backup_method = local-to-cloud
+; Cloud storage URLs for the base backups and the WAL files (mandatory)
+; It is recommended to use the same URL for both
+basebackups_directory = s3://my-backup-bucket
+wals_directory = s3://my-backup-bucket
+
+; Maximum transfer rate for the upload, in kilobytes per second (0 = no limit)
+;bandwidth_limit = 0
+; Maximum size of each archive uploaded to the cloud
+;cloud_upload_max_archive_size = 100Gi
+; Minimum size of the chunks used in multipart uploads (default for S3: 5Mi)
+;cloud_upload_min_chunk_size = 5Mi
+
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; AWS S3 settings
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;aws_region = us-east-1
+;aws_profile = barman
+; Server-side encryption: possible values are AES256 or aws:kms
+;aws_encryption = AES256
+;aws_sse_kms_key_id = KMS_KEY_ID
+
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; Continuous WAL archiving (to the cloud)
+; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; Set the following in postgresql.conf of the PostgreSQL server:
+;   archive_command = 'barman cloud-wal-archive local-to-cloud %p'
+archiver = on
+; WAL compression: possible values are gzip, bzip2, xz, snappy, zstd, lz4
+;compression = gzip
+; With a value N > 1, up to N - 1 extra WAL files are uploaded concurrently, to
+; reduce the archival backlog (0 disables it)
+;cloud_wal_archive_parallel = 0
+
+; PATH setting for this server
+;path_prefix = "/usr/pgsql-12/bin"
