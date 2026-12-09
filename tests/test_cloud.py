@@ -1040,16 +1040,19 @@ class TestS3CloudInterface(object):
         )
         # AND listing the destination prefix is denied as well
         s3_client.list_objects_v2.side_effect = ClientError(
-            error_response={"Error": {"Code": "AccessDenied"}},
+            error_response={
+                "Error": {"Code": "AccessDenied", "Message": "Access Denied"}
+            },
             operation_name="ListObjectsV2",
         )
         # WHEN setup_bucket is called
         # THEN a CloudProviderError is raised with a descriptive message
         with pytest.raises(CloudProviderError) as exc:
             cloud_interface.setup_bucket()
-        # AND the message mentions the bucket name and permissions
+        # AND the message mentions the bucket name, the prefix and the cause
         assert "bucket" in str(exc.value)
-        assert "permission" in str(exc.value).lower()
+        assert "path/to/dir/" in str(exc.value)
+        assert "Access Denied" in str(exc.value)
         # AND no attempt was made to create a bucket
         s3_mock.Bucket.return_value.create.assert_not_called()
 

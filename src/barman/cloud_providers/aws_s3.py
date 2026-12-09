@@ -398,13 +398,14 @@ class S3CloudInterface(CloudInterface):
                     )
                     return True
                 except ClientError as list_exc:
-                    _logger.debug("ListObjectsV2 fallback failed: %s", list_exc)
-                raise CloudProviderError(
-                    "Permission denied when accessing bucket '%s'. "
-                    "Verify that the configured credentials have sufficient "
-                    "permissions: %s"
-                    % (self.bucket_name, exc.response["Error"]["Message"])
-                )
+                    raise CloudProviderError(
+                        "Error when accessing bucket '%s' on prefix '%s': %s"
+                        % (
+                            self.bucket_name,
+                            prefix,
+                            list_exc.response["Error"]["Message"],
+                        )
+                    )
             # Bad request - some S3-compatible providers (e.g. IBM COS) return
             # 400 instead of 403 when credentials are invalid or misconfigured
             if error_code == "400":
