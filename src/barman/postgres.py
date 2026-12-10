@@ -23,12 +23,12 @@ This module represents the interface towards a PostgreSQL server.
 import atexit
 import datetime
 import logging
+import multiprocessing
 import os
 import signal
 import threading
 import time
 from abc import ABCMeta
-from multiprocessing import Process, Queue
 
 import psycopg2
 from psycopg2.errorcodes import DUPLICATE_OBJECT, OBJECT_IN_USE, UNDEFINED_OBJECT
@@ -56,7 +56,7 @@ from barman.exceptions import (
 from barman.infofile import Tablespace
 from barman.postgres_plumbing import function_name_map
 from barman.remote_status import RemoteStatusMixin
-from barman.utils import force_str, simplify_version, with_metaclass
+from barman.utils import force_str, redact_passwords, simplify_version, with_metaclass
 
 try:
     from queue import Empty
@@ -73,6 +73,13 @@ except ImportError:
 
 
 _logger = logging.getLogger(__name__)
+
+# Always start child processes with ``fork`` so bound methods referencing open
+# psycopg2 connections do not need to be pickled (Python 3.14 defaults to
+# ``forkserver`` on Linux and macOS defaults to ``spawn``).
+_fork_ctx = multiprocessing.get_context("fork")
+Process = _fork_ctx.Process
+Queue = _fork_ctx.Queue
 
 _live_connections = []
 """
@@ -120,7 +127,8 @@ class PostgreSQL(with_metaclass(ABCMeta, RemoteStatusMixin)):
             _logger.debug(e)
             raise ConninfoException(
                 'Cannot connect to postgres: "%s" '
-                "is not a valid connection string" % conninfo
+                "is not a valid connection string"
+                % redact_passwords(force_str(conninfo))
             )
 
     @staticmethod
@@ -1938,8 +1946,10 @@ class StandbyPostgreSQLConnection(PostgreSQLConnection):
         :rtype: psycopg2.extras.DictRow
         """
         self._start_wal_switch()
-        stop_info = stop_backup_fun()
-        self._stop_wal_switch()
+        try:
+            stop_info = stop_backup_fun()
+        finally:
+            self._stop_wal_switch()
         return stop_info
 
     def stop_concurrent_backup(self):

@@ -18,6 +18,7 @@
                   [ { -p | --port } PORT ]
                   [ { -U | --user } USER ]
                   [ { -d | --dbname } DBNAME ]
+                  [ --primary-conninfo PRIMARY_CONNINFO ]
                   [ { -n | --name } BACKUP_NAME ]
                   [ { -J | --jobs } JOBS ]
                   [ { -S | --max-archive-size } MAX_ARCHIVE_SIZE ]
@@ -141,6 +142,14 @@ uploaded to the cloud.
 
 ``-d`` / ``--dbname``
   Database name or conninfo string for Postgres connection (default: "postgres").
+
+``--primary-conninfo``
+  Connection string used to connect to the primary Postgres server during a standby
+  backup in order to trigger WAL switches when stopping the backup. This allows backups
+  against a standby with ``archive_mode = always`` to complete when write traffic on
+  the primary is low or absent. The primary user must have backup privileges, including
+  ``EXECUTE`` permission on ``pg_switch_wal()``. If the target server is not in
+  recovery, this option is ignored with a warning.
 
 ``-n`` / ``--name``
   A name which can be used to reference this backup in commands such as

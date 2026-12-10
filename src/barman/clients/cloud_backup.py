@@ -45,7 +45,11 @@ from barman.exceptions import (
     UnrecoverableHookScriptError,
 )
 from barman.infofile import BackupInfo
-from barman.postgres import PostgreSQLConnection
+from barman.postgres import (
+    PostgreSQL,
+    PostgreSQLConnection,
+    StandbyPostgreSQLConnection,
+)
 from barman.utils import (
     check_aws_expiration_date_format,
     check_aws_snapshot_lock_cool_off_period_range,
@@ -56,6 +60,7 @@ from barman.utils import (
     check_size,
     check_tag,
     force_str,
+    redact_passwords,
 )
 
 _logger = logging.getLogger(__name__)
@@ -160,6 +165,122 @@ def _validate_config(config):
                 )
             seen.add(key)
 
+    primary_conninfo = getattr(config, "primary_conninfo", None)
+    if primary_conninfo is not None:
+        if not primary_conninfo.strip():
+            raise ConfigurationException("'--primary-conninfo' cannot be empty")
+        try:
+            PostgreSQL.parse_dsn(primary_conninfo)
+        except (ValueError, TypeError):
+            raise ConfigurationException(
+                "Invalid '--primary-conninfo' connection string"
+            ) from None
+
+
+def _open_connection(postgres, target="postgres"):
+    """
+    Connect ``postgres`` or log the redacted error and exit with
+    :class:`OperationErrorExit`.
+    """
+    try:
+        postgres.connect()
+    except PostgresConnectionError as exc:
+        msg = redact_passwords(force_str(exc))
+        _logger.error("Cannot connect to %s: %s", target, msg)
+        _logger.debug("Exception details: %s", msg)
+        raise OperationErrorExit()
+
+
+def _connect_postgres(config):
+    """
+    Create and open the PostgreSQL connection for the backup.
+
+    When ``--primary-conninfo`` is provided and the target server is in
+    recovery, returns a :class:`StandbyPostgreSQLConnection` after verifying
+    connectivity, role, privileges, and system identifier on the primary
+    server.
+
+    :param argparse.Namespace config: Parsed command-line options.
+    :rtype: PostgreSQLConnection
+    """
+    conninfo = build_conninfo(config)
+    postgres = PostgreSQLConnection(
+        conninfo,
+        config.immediate_checkpoint,
+        application_name="barman_cloud_backup",
+    )
+    _open_connection(postgres)
+
+    if config.primary_conninfo is None:
+        return postgres
+
+    try:
+        target_in_recovery = postgres.is_in_recovery
+        if target_in_recovery is False:
+            _logger.warning(
+                "'--primary-conninfo' is set, but the target PostgreSQL server "
+                "is not in recovery. Ignoring '--primary-conninfo'."
+            )
+            return postgres
+        if target_in_recovery is not True:
+            _logger.error(
+                "Cannot connect to postgres: unable to verify server recovery state"
+            )
+            raise OperationErrorExit()
+    except BaseException:
+        postgres.close()
+        raise
+
+    postgres.close()
+    standby = StandbyPostgreSQLConnection(
+        conninfo,
+        config.primary_conninfo,
+        immediate_checkpoint=config.immediate_checkpoint,
+        application_name="barman_cloud_backup",
+    )
+
+    _open_connection(standby)
+    try:
+        _open_connection(standby.primary, target="primary postgres")
+        primary_in_recovery = standby.primary.is_in_recovery
+        if primary_in_recovery is not False:
+            if primary_in_recovery is True:
+                _logger.error(
+                    "Cannot connect to primary postgres: "
+                    "'--primary-conninfo' points to a standby server"
+                )
+            else:
+                _logger.error(
+                    "Cannot connect to primary postgres: "
+                    "unable to verify primary server recovery state"
+                )
+            raise OperationErrorExit()
+        if standby.primary.has_backup_privileges is not True:
+            _logger.error("Primary postgres user is missing required backup privileges")
+            raise OperationErrorExit()
+        standby_systemid = standby.get_systemid()
+        primary_systemid = standby.primary.get_systemid()
+        if not standby_systemid or not primary_systemid:
+            _logger.error(
+                "Cannot verify system identifier for standby and primary postgres"
+            )
+            raise OperationErrorExit()
+        if standby_systemid != primary_systemid:
+            _logger.error(
+                "Primary postgres system identifier does not match standby server "
+                "(primary: %s, standby: %s)",
+                primary_systemid,
+                standby_systemid,
+            )
+            raise OperationErrorExit()
+    except BaseException:
+        standby.close()
+        raise
+    else:
+        standby.primary.close()
+
+    return standby
+
 
 def main(args=None):
     """
@@ -238,18 +359,7 @@ def main(args=None):
                 )
                 uploader.backup()
             else:
-                conninfo = build_conninfo(config)
-                postgres = PostgreSQLConnection(
-                    conninfo,
-                    config.immediate_checkpoint,
-                    application_name="barman_cloud_backup",
-                )
-                try:
-                    postgres.connect()
-                except PostgresConnectionError as exc:
-                    _logger.error("Cannot connect to postgres: %s", force_str(exc))
-                    _logger.debug("Exception details:", exc_info=exc)
-                    raise OperationErrorExit()
+                postgres = _connect_postgres(config)
 
                 with closing(postgres):
                     # Take snapshot backups if snapshot backups were specified
@@ -410,6 +520,13 @@ def parse_arguments(args=None):
         "--dbname",
         help="Database name or conninfo string for Postgres connection (default: postgres)",
         default="postgres",
+    )
+    parser.add_argument(
+        "--primary-conninfo",
+        help="connection string used to connect to the primary PostgreSQL server "
+        "during a standby backup in order to trigger WAL switches when stopping "
+        "the backup",
+        default=None,
     )
     parser.add_argument(
         "-n",
