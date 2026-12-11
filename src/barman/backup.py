@@ -669,8 +669,10 @@ class BackupManager(RemoteStatusMixin, KeepManagerMixin):
             # Retrieve the list of extra timelines that contains at least
             # a backup. On such timelines we don't want to delete any WAL
             for value in available_backups.values():
-                # Ignore the backup that is being deleted
-                if value == deleted_backup:
+                # Ignore the backup that is being deleted. Compare by ID: callers
+                # such as barman-cloud-backup-delete load deleted_backup separately
+                # from available_backups, so the objects are not the same instance.
+                if value.backup_id == deleted_backup.backup_id:
                     continue
                 timelines_to_protect.add(value.timeline)
             # Remove the timeline of `remove_until` from the list.
