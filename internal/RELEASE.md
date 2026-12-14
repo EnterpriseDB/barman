@@ -142,11 +142,13 @@ handle the release in each piece that is involved:
 
    * [Foundation packaging](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml)
    * [Linters](https://github.com/EnterpriseDB/barman-internal/actions/workflows/linter-internal.yml)
-   * [SonarQube scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml)
+   * [Security scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/security-scan-internal.yml)
 
    Note: fill `Use workflow from` as `REL_3_X_internal`, so it uses the workflow code from the
    `REL_3_X_internal` branch, and set the source code checkout in the workflow parameters as
    `REL_3_X_master`, so the workflow uses the source code of Barman from that branch.
+   For the security scan, use the `ref` parameter and keep `release-phase` as
+   `development`.
 
 2. Check that all the relevant [barman-packaging PRs](https://github.com/EnterpriseDB/barman-packaging/pulls)
    are merged.
@@ -270,9 +272,12 @@ handle the release in each piece that is involved:
    * Build wheels so we can later push them to [Barman PyPI](https://pypi.org/project/barman/).
    * Build and upload several artifacts to GitHub, including the PDF documentation and
      the Barman dist files.
+   * Run the release candidate security scan on `Barman branch/ref name`, with the tag
+     as the version, e.g. `release/3.20.0`.
 
 10. Monitor the [Foundation packaging workflow run](https://github.com/EnterpriseDB/barman-internal/actions/workflows/packaging-internal.yml).
-    Once all jobs in the run, including `Publish packages`, have green flags, check if
+    Once all jobs in the run, including `Publish packages` and
+    `Release-candidate security scan`, have green flags, check if
     the packages reached the `staging_community360`, `staging_standard`, and
     `staging_enterprise` Cloudsmith repos. You can do that using either of the following
     approaches:
@@ -308,30 +313,33 @@ handle the release in each piece that is involved:
 
 ## Pre-release work - InfoSec
 
-1. Manually run the [SonarQube](https://github.com/EnterpriseDB/barman-internal/actions/workflows/sonarqube-scan-internal.yml)
-workflows on the release tag, e.g. `release/3.20.0`.
+1. Check that the `Release-candidate security scan` job of the Foundation packaging
+   workflow run is green.
 
-2. Update the version name in BlackDuck from `3.20.0`, which was uploaded by the
-   packaging workflow, to `release/3.20.0`, so it matches the tag name. To do that, access
-   the [Barman project in BlackDuck](https://enterprisedb.app.blackduck.com/api/projects/36409c3a-69f2-4a78-be0e-079c5f223011/versions?offset=0&limit=100),
-   click on the appropriate version, e.g. `3.20.0`, then click on settings and edit the name
-   to `release/3.20.0`.
+   To run it again, run the [Security scan](https://github.com/EnterpriseDB/barman-internal/actions/workflows/security-scan-internal.yml)
+   workflow. Fill `Use workflow from` as `REL_3_X_internal` and these parameters:
 
-3. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
+   * `release-phase`: `release-candidate`.
+   * `ref`: with the release tag, e.g. `release/3.20.0`.
+   * `version`: with the release tag, e.g. `release/3.20.0`.
+
+2. Update the release in [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling).
    Add the tag:
 
    * `git Tag of Source Code`: with the [barman-internal REL_3_X_master](https://github.com/EnterpriseDB/barman-internal)
      tag, e.g. `release/3.20.0`.
    * `git Tag of Packaging Workflow`: with the [barman-internal REL_3_X_internal](https://github.com/EnterpriseDB/barman-internal) tag, e.g. `release-internal/3.20.0`.
 
-4. Review and acknowledge the component list reported by Black Duck, if it looks fine.
+   Note: `git Tag of Source Code` must be the same tag used as `version` in the scan.
 
-5. Wait for InfoSec approval of security workflow runs.
+3. Review and acknowledge the component list reported by Black Duck, if it looks fine.
 
-6. In the [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
+4. Wait for InfoSec to approve the release candidate in [Watchtower](https://watchtower.edb.dev/reviews).
+
+5. In the [Lantern's release schedule](https://lantern.edb.dev/release/foundation/release-scheduling),
    update the schedule to associate it with the run ID of the packaging workflow run.
 
-7. Ask for approval of the run by the release leader (Benjamin Anderson).
+6. Ask for approval of the run by the release leader (Benjamin Anderson).
 
 ## Cloudsmith/PyPI/GitHub release process
 
@@ -515,7 +523,8 @@ workflows on the release tag, e.g. `release/3.20.0`.
 
 ## BlackDuck release process
 
-1. Open the `barman-internal` project in BlackDuck
+1. Open the `barman-internal` project in BlackDuck and check that the version named
+   after the tag, e.g. `release/3.20.0`, is in the `RELEASED` phase.
 2. Convert the tag, e.g. `release/3.20.0`, as an LTS version.
 
 ## Jira release process
