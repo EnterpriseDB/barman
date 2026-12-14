@@ -328,7 +328,7 @@ class S3CloudInterface(CloudInterface):
         Return a dict containing SSE-C arguments to be passed to boto3 S3 calls.
 
         SSE-C requires the customer key to be provided on every GET, HEAD, and
-        PUT (including multipart upload parts) operation.
+        PUT (including multipart upload parts and completion) operation.
         """
         additional_args = {}
         if self.sse_customer_key:
@@ -687,6 +687,7 @@ class S3CloudInterface(CloudInterface):
             Key=key,
             UploadId=upload_metadata["UploadId"],
             MultipartUpload={"Parts": parts},
+            **self._extra_sse_c_args,
         )
 
     def _abort_multipart_upload(self, upload_metadata, key):

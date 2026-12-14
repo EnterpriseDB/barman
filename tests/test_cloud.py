@@ -2511,6 +2511,37 @@ class TestS3CloudInterface(object):
         )
 
     @mock.patch("barman.cloud_providers.aws_s3.boto3")
+    def test_complete_multipart_upload_with_sse_c(self, boto_mock, tmp_path):
+        """
+        Tests that SSECustomerKey and SSECustomerAlgorithm are passed to boto3
+        when completing a multipart upload with SSE-C configured.
+        """
+        # GIVEN a cloud interface configured with SSE-C via a key file
+        key_file = tmp_path / "key.b64"
+        key_file.write_text("bXkzMmJ5dGVlbmNyeXB0aW9ua2V5MTIzNDU2Nzg5MDE=")
+        cloud_interface = S3CloudInterface(
+            "s3://bucket/path/to/dir", sse_customer_key="file://" + str(key_file)
+        )
+        session_mock = boto_mock.Session.return_value
+        s3_mock = session_mock.resource.return_value
+        s3_client = s3_mock.meta.client
+        mock_parts = [{"PartNumber": 1}]
+        mock_key = "path/to/dir"
+        mock_metadata = {"UploadId": "asdf"}
+        # WHEN the multipart upload is completed
+        cloud_interface._complete_multipart_upload(mock_metadata, mock_key, mock_parts)
+        # THEN SSECustomerKey and SSECustomerAlgorithm are passed to
+        # complete_multipart_upload
+        s3_client.complete_multipart_upload.assert_called_once_with(
+            Bucket="bucket",
+            Key=mock_key,
+            UploadId=mock_metadata["UploadId"],
+            MultipartUpload={"Parts": [{"PartNumber": 1}]},
+            SSECustomerKey=b"my32byteencryptionkey12345678901",
+            SSECustomerAlgorithm="AES256",
+        )
+
+    @mock.patch("barman.cloud_providers.aws_s3.boto3")
     def test_load_sse_customer_key_valid(self, _boto_mock, tmp_path):
         """Verify that a valid file:// URI is resolved and decoded correctly."""
         # GIVEN a key file containing a valid base64-encoded 256-bit key
