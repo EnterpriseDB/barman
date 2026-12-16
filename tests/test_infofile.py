@@ -50,11 +50,13 @@ from barman.infofile import (
     Field,
     FieldListFile,
     LocalBackupInfo,
+    Tablespace,
     VolatileBackupInfo,
     WalFileInfo,
     dump_backup_ids,
     load_backup_ids,
     load_datetime_tz,
+    load_tablespace_list,
 )
 
 BASE_BACKUP_INFO = """backup_label=None
@@ -132,6 +134,33 @@ def test_load_backup_ids(input, expected):
     Unit tests for :func:`load_backup_ids`.
     """
     assert load_backup_ids(input) == expected
+
+
+@pytest.mark.parametrize(
+    ("input", "expected"),
+    [
+        ("[]", None),
+        ("[('tbs1', 16384, '/tbs1')]", [Tablespace("tbs1", 16384, "/tbs1")]),
+        (
+            "[('tbs1', 16384, '/tbs1'), ('tbs2', 16385, '/tbs2')]",
+            [Tablespace("tbs1", 16384, "/tbs1"), Tablespace("tbs2", 16385, "/tbs2")],
+        ),
+    ],
+)
+def test_load_tablespace_list(input, expected):
+    """
+    Unit tests for :func:`load_tablespace_list`.
+    """
+    assert load_tablespace_list(input) == expected
+
+
+@pytest.mark.parametrize("oid", ["'16384'", "'../../outside'", "16384.0", "None"])
+def test_load_tablespace_list_invalid_oid(oid):
+    """
+    Unit tests for :func:`load_tablespace_list` with an OID that is not an integer.
+    """
+    with pytest.raises(ValueError, match="invalid OID .* 'tbs2'"):
+        load_tablespace_list("[('tbs1', 16384, '/tbs1'), ('tbs2', %s, '/tbs2')]" % oid)
 
 
 # noinspection PyMethodMayBeStatic
