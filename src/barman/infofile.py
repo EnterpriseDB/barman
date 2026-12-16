@@ -73,10 +73,19 @@ def load_tablespace_list(string):
 
     :param str string:
     :return list: list of namedtuple representing all the tablespaces
+    :raises ValueError: if the OID of any tablespace is not an integer
     """
     obj = ast.literal_eval(string)
     if obj:
-        return [Tablespace._make(item) for item in obj]
+        tablespaces = [Tablespace._make(item) for item in obj]
+        for tablespace in tablespaces:
+            # The OID is joined to catalog paths, so it can't be a string
+            if type(tablespace.oid) is not int:
+                raise ValueError(
+                    "invalid OID %r for tablespace %r, expected an integer"
+                    % (tablespace.oid, tablespace.name)
+                )
+        return tablespaces
     else:
         return None
 
