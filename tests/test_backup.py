@@ -40,6 +40,7 @@ from testing_helpers import (
 )
 
 import barman.utils
+from barman import xlog
 from barman.annotations import KeepManager
 from barman.backup import BackupManager
 from barman.config import BackupOptions
@@ -5219,6 +5220,116 @@ class TestImportBackup(object):
         expected_target = os.path.join(base, "16384")
         assert os.readlink(pg_tblspc_link) == expected_target
 
+    def _assert_nothing_imported(self, backup_manager):
+        """Assert that a refused import left nothing in the catalog."""
+        base_dir = backup_manager.config.basebackups_directory
+        assert os.listdir(base_dir) == []
+        assert os.listdir(backup_manager.server.meta_directory) == []
+
+    @pytest.mark.parametrize(
+        "file_backup_id",
+        ["20240102T120000", "../../meta/20240102T120000", "/tmp/outside", "None"],
+    )
+    def test_import_backup_backup_id_mismatch_rejected(
+        self, import_env, file_backup_id
+    ):
+        """
+        Test that ``import_backup`` refuses a tarball whose ``backup.info`` has a
+        ``backup_id`` different from the one in the tarball name.
+        """
+        # GIVEN a tarball whose backup.info has a backup_id line
+        backup_manager = import_env["backup_manager"]
+        input_tarball = import_env["make_tarball"](
+            backup_info_content=(
+                "server_name=TestServer\n"
+                "status=DONE\n"
+                "begin_wal=000000010000000000000001\n"
+                "end_wal=000000010000000000000002\n"
+                "backup_id=%s\n" % file_backup_id
+            )
+        )
+        local_identity = {"systemid": "1234567890", "version": "15"}
+
+        # AND the meta directory exists
+        os.makedirs(backup_manager.server.meta_directory, exist_ok=True)
+
+        # WHEN import_backup is called
+        # THEN an ImportBackupException is raised
+        with pytest.raises(ImportBackupException) as exc_info:
+            backup_manager.import_backup(
+                input_tarball, local_identity, "20240101T120000"
+            )
+
+        assert "does not match the one in the tarball name" in str(exc_info.value)
+
+        # AND nothing is imported
+        self._assert_nothing_imported(backup_manager)
+
+    def test_import_backup_same_backup_id_in_backup_info(self, import_env):
+        """
+        Test that ``import_backup`` accepts a ``backup.info`` with a ``backup_id``
+        equal to the one in the tarball name.
+        """
+        # GIVEN a tarball whose backup.info has the same backup_id as its name
+        backup_manager = import_env["backup_manager"]
+        input_tarball = import_env["make_tarball"](
+            backup_info_content=(
+                "server_name=TestServer\n"
+                "status=DONE\n"
+                "begin_wal=000000010000000000000001\n"
+                "end_wal=000000010000000000000002\n"
+                "backup_id=20240101T120000\n"
+            )
+        )
+        local_identity = {"systemid": "1234567890", "version": "15"}
+
+        # AND the meta directory exists
+        os.makedirs(backup_manager.server.meta_directory, exist_ok=True)
+
+        # WHEN import_backup is called
+        backup_manager.import_backup(input_tarball, local_identity, "20240101T120000")
+
+        # THEN the backup is registered
+        backup_info = backup_manager.get_backup("20240101T120000")
+        assert backup_info is not None
+        assert backup_info.backup_id == "20240101T120000"
+
+    @pytest.mark.parametrize(
+        "oid", ["'../../outside'", "'16384'", "'/tmp/outside'", "16384.5", "None"]
+    )
+    def test_import_backup_non_integer_tablespace_oid_rejected(self, import_env, oid):
+        """
+        Test that ``import_backup`` refuses a ``backup.info`` with a tablespace OID
+        that is not an integer.
+        """
+        # GIVEN a tarball whose backup.info has a tablespace with a non-integer OID
+        backup_manager = import_env["backup_manager"]
+        input_tarball = import_env["make_tarball"](
+            backup_info_content=(
+                "server_name=TestServer\n"
+                "status=DONE\n"
+                "begin_wal=000000010000000000000001\n"
+                "end_wal=000000010000000000000002\n"
+                "tablespaces=[('mytbs', %s, '/original/tbs')]\n" % oid
+            )
+        )
+        local_identity = {"systemid": "1234567890", "version": "15"}
+
+        # AND the meta directory exists
+        os.makedirs(backup_manager.server.meta_directory, exist_ok=True)
+
+        # WHEN import_backup is called
+        # THEN an ImportBackupException is raised
+        with pytest.raises(ImportBackupException) as exc_info:
+            backup_manager.import_backup(
+                input_tarball, local_identity, "20240101T120000"
+            )
+
+        assert "invalid OID" in str(exc_info.value)
+
+        # AND nothing is imported
+        self._assert_nothing_imported(backup_manager)
+
     def test_import_backup_invalid_tarball(self, import_env):
         """
         Test that a non-tar file raises ImportBackupException.
@@ -5817,6 +5928,119 @@ class TestImportBackup(object):
 
         assert "Malformed" in str(exc_info.value)
         assert "line 2" in str(exc_info.value)
+
+    @pytest.mark.parametrize(
+        "wal_name",
+        [
+            "000000010000000000000001",
+            "00000001000000ab000000CD",
+            "00000002.history",
+            "000000010000000000000009.00000028.backup",
+            "000000010000000000000009.partial",
+        ],
+    )
+    def test_iter_tarball_xlogdb_valid_names(self, import_env, wal_name):
+        """
+        Every kind of xlog file name that Barman writes to ``xlog.db`` is accepted.
+        """
+        backup_manager = import_env["backup_manager"]
+
+        staging_dir = import_env["tmpdir"].mkdir("staging_iter_valid_names")
+        staging_dir.join("xlog.db").write(
+            "%s\t4\t1712994000.0\tNone\tNone\n" % wal_name
+        )
+
+        entries = list(backup_manager._iter_tarball_xlogdb(staging_dir.strpath))
+
+        assert [name for _, name in entries] == [wal_name]
+
+    @pytest.mark.parametrize(
+        "wal_name",
+        [
+            "../../OTHER_DIR/000000010000000000000003",
+            "subdir/000000010000000000000003",
+            "/tmp/000000010000000000000003",
+            "000000010000000000000003/..",
+            "not-a-wal",
+        ],
+    )
+    def test_iter_tarball_xlogdb_invalid_names(self, import_env, wal_name):
+        """
+        Raises ``ImportBackupException`` with the offending line number when a name
+        is not an xlog file name or has directories.
+        """
+        backup_manager = import_env["backup_manager"]
+
+        staging_dir = import_env["tmpdir"].mkdir("staging_iter_invalid_names")
+        staging_dir.join("xlog.db").write(
+            "000000010000000000000001\t4\t1712994000.0\tNone\tNone\n"
+            "%s\t4\t1712994000.0\tNone\tNone\n" % wal_name
+        )
+
+        with pytest.raises(ImportBackupException) as exc_info:
+            list(backup_manager._iter_tarball_xlogdb(staging_dir.strpath))
+
+        assert "invalid WAL file name" in str(exc_info.value)
+        assert "line 2" in str(exc_info.value)
+
+    def test_import_backup_wal_name_with_directories_rejected(self, import_env):
+        """
+        Test that ``import_backup`` refuses a tarball whose ``xlog.db`` has a WAL
+        name with directories, without writing outside of the WAL archive.
+        """
+        # GIVEN a directory outside of the WAL archive
+        backup_manager = import_env["backup_manager"]
+        tmpdir = import_env["tmpdir"]
+        outside_dir = tmpdir.mkdir("OTHER_DIR")
+
+        # AND a tarball with the required WALs and an extra xlog.db entry that
+        # points to that directory. ``xlog.db`` is sorted, so the extra entry is first
+        extra_wal = "000000010000000000000003"
+        wals = ["000000010000000000000001", "000000010000000000000002"]
+        members = {
+            "identity.json": json.dumps({"systemid": "1234567890", "version": "15"}),
+            "backup.info": (
+                "server_name=TestServer\n"
+                "status=DONE\n"
+                "begin_wal=%s\n"
+                "end_wal=%s\n" % (wals[0], wals[1])
+            ),
+            "backup/data/test_file.txt": "data",
+            "OTHER_DIR/%s" % extra_wal: "unexpected content",
+            "xlog.db": "".join(
+                "%s\t16\t1712994000.0\tNone\tNone\n" % name
+                for name in ["../../OTHER_DIR/%s" % extra_wal] + wals
+            ),
+        }
+        for wal in wals:
+            members["wals/%s/%s" % (xlog.hash_dir(wal), wal)] = "wal content"
+        input_tarball = os.path.join(tmpdir.strpath, "wal_name.tar")
+        with tarfile.open(input_tarball, "w") as tar:
+            for name, content in members.items():
+                data = content.encode("utf-8")
+                info = tarfile.TarInfo(name=name)
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+        local_identity = {"systemid": "1234567890", "version": "15"}
+
+        # AND the meta directory exists
+        os.makedirs(backup_manager.server.meta_directory, exist_ok=True)
+
+        # WHEN import_backup is called
+        # THEN an ImportBackupException is raised
+        with pytest.raises(ImportBackupException) as exc_info:
+            backup_manager.import_backup(
+                input_tarball, local_identity, "20240101T120000"
+            )
+
+        assert "invalid WAL file name" in str(exc_info.value)
+
+        # AND nothing is written outside of the WAL archive
+        assert outside_dir.listdir() == []
+
+        # AND nothing is imported
+        self._assert_nothing_imported(backup_manager)
+        assert import_env["wals_dir"].listdir() == [import_env["xlogdb_file"]]
 
     def test_iter_tarball_xlogdb_skips_blank_lines(self, import_env):
         """
