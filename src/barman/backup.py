@@ -2696,10 +2696,19 @@ class BackupManager(RemoteStatusMixin, KeepManagerMixin):
         self._verify_staging_layout(staging_dir)
 
         backup_info_path = os.path.join(staging_dir, "backup.info")
+        expected_backup_id = backup_info.backup_id
         try:
             backup_info.load(filename=backup_info_path)
         except Exception as e:
             raise ImportBackupException("Failed to load backup.info: %s" % e)
+
+        # A backup_id line in backup.info replaces the ID from the tarball name,
+        # which is the only one validated, and the ID is used to build catalog paths
+        if backup_info.backup_id != expected_backup_id:
+            raise ImportBackupException(
+                "The backup ID in backup.info (%r) does not match the one in the "
+                "tarball name (%r)" % (backup_info.backup_id, expected_backup_id)
+            )
 
         self._verify_staged_wals(staging_dir, backup_info)
 
@@ -2762,6 +2771,13 @@ class BackupManager(RemoteStatusMixin, KeepManagerMixin):
                     raise ImportBackupException(
                         "Malformed tarball's xlog.db entry at line %d: %s"
                         % (line_num, e)
+                    )
+                # The name is joined to the WAL archive path, so it can't have
+                # directories
+                if os.path.basename(name) != name or not xlog.is_any_xlog_file(name):
+                    raise ImportBackupException(
+                        "Malformed tarball's xlog.db entry at line %d: "
+                        "invalid WAL file name %r" % (line_num, name)
                     )
                 yield line, name
 
