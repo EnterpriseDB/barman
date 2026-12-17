@@ -7114,6 +7114,7 @@ class TestCloudWalDownloader:
         "barman.cloud.CloudWalDownloader._ensure_spool_dir_exists",
         new=lambda self: None,
     )
+    @mock.patch("barman.cloud.is_secure_directory", new=lambda path: True)
     @mock.patch("barman.cloud.threading.Thread")
     @mock.patch("barman.cloud.CloudWalDownloader._download_single_wal")
     @mock.patch("barman.cloud.CloudWalDownloader._get_wals_to_download")
@@ -7186,6 +7187,7 @@ class TestCloudWalDownloader:
         "barman.cloud.CloudWalDownloader._ensure_spool_dir_exists",
         new=lambda self: None,
     )
+    @mock.patch("barman.cloud.is_secure_directory", new=lambda path: True)
     @mock.patch("barman.cloud.threading.Thread")
     @mock.patch("barman.cloud.CloudWalDownloader._remove_compression_suffix")
     @mock.patch("barman.cloud.CloudWalDownloader._download_single_wal")
@@ -7962,6 +7964,7 @@ class TestCloudWalDownloader:
         # THEN the expected compression is returned
         assert result == expected_compression
 
+    @mock.patch("barman.cloud.is_secure_directory", new=lambda path: True)
     @mock.patch("barman.cloud.shutil.move")
     @mock.patch("barman.cloud.os.path.isfile")
     def test_try_to_deliver_from_spool_success(self, mock_isfile, mock_move):
@@ -8019,6 +8022,7 @@ class TestCloudWalDownloader:
         # THEN False is returned
         assert result is False
 
+    @mock.patch("barman.cloud.is_secure_directory", new=lambda path: True)
     @mock.patch("barman.cloud.shutil.move")
     @mock.patch("barman.cloud.os.path.isfile")
     def test_try_to_deliver_from_spool_move_error(self, mock_isfile, mock_move):
@@ -8039,7 +8043,7 @@ class TestCloudWalDownloader:
         assert exc_info.value.code == 2
 
     @mock.patch("barman.cloud.os.makedirs")
-    @mock.patch("barman.cloud.os.path.exists")
+    @mock.patch("barman.cloud.os.path.lexists")
     def test_ensure_spool_dir(self, mock_exists, mock_makedirs):
         """
         Test that _ensure_spool_dir_exists creates directory when it doesn't exist.
@@ -8051,12 +8055,13 @@ class TestCloudWalDownloader:
         # WHEN _ensure_spool_dir_exists is called
         downloader._ensure_spool_dir_exists()
 
-        # THEN os.makedirs is called with the spool directory
+        # THEN os.makedirs is called with the spool directory, only accessible by
+        # the current user
         mock_exists.assert_called_once_with("/spool/dir")
-        mock_makedirs.assert_called_once_with("/spool/dir")
+        mock_makedirs.assert_called_once_with("/spool/dir", 0o700)
 
     @mock.patch("barman.cloud.os.makedirs")
-    @mock.patch("barman.cloud.os.path.exists")
+    @mock.patch("barman.cloud.os.path.lexists")
     def test_ensure_spool_dir_exists_makedirs_error(self, mock_exists, mock_makedirs):
         """
         Test that _ensure_spool_dir_exists exits with code 2 when makedirs fails.
@@ -8071,6 +8076,76 @@ class TestCloudWalDownloader:
         with pytest.raises(SystemExit) as exc_info:
             downloader._ensure_spool_dir_exists()
         assert exc_info.value.code == 2
+
+    @mock.patch("barman.cloud.is_secure_directory", return_value=False)
+    @mock.patch("barman.cloud.shutil.move")
+    @mock.patch("barman.cloud.os.path.isfile", return_value=True)
+    def test_try_to_deliver_from_spool_insecure_spool_dir(
+        self, _mock_isfile, mock_move, _mock_is_secure
+    ):
+        """
+        Test that _try_to_deliver_from_spool does not use a WAL from a spool
+        directory that is not secure.
+        """
+        # GIVEN a CloudWalDownloader with a WAL file in an insecure spool directory
+        downloader = CloudWalDownloader(mock.Mock(), "test_server", "/spool/dir")
+
+        # WHEN _try_to_deliver_from_spool is called
+        wal_name = "000000010000000100000001"
+        destination = "/restore/path/000000010000000100000001"
+        result = downloader._try_to_deliver_from_spool(wal_name, destination)
+
+        # THEN False is returned and the file is not moved
+        assert result is False
+        mock_move.assert_not_called()
+
+    @mock.patch(
+        # No-op, we dont test the spool logic here
+        "barman.cloud.CloudWalDownloader._try_to_deliver_from_spool",
+        new=lambda x, y, z: False,
+    )
+    @mock.patch(
+        # No-op, we dont test the spool logic here
+        "barman.cloud.CloudWalDownloader._ensure_spool_dir_exists",
+        new=lambda self: None,
+    )
+    @mock.patch("barman.cloud.is_secure_directory", return_value=False)
+    @mock.patch("barman.cloud.threading.Thread")
+    @mock.patch("barman.cloud.CloudWalDownloader._download_single_wal")
+    @mock.patch("barman.cloud.CloudWalDownloader._get_wals_to_download")
+    def test_download_wal_parallel_insecure_spool_dir(
+        self,
+        mock_get_wals_to_download,
+        mock_download_single_wal,
+        mock_thread_class,
+        _mock_is_secure,
+    ):
+        """
+        Test that download_wal only downloads the requested WAL when the spool
+        directory is not secure, even if ``parallel > 1``.
+        """
+        # GIVEN a CloudWalDownloader with an insecure spool directory
+        source_dir = "bucket/barman/test_server/wals/0000000100000001/"
+        requested_wal_name = "000000010000000100000001"
+        mock_get_wals_to_download.return_value = [
+            source_dir + requested_wal_name,
+            source_dir + "000000010000000100000002",
+        ]
+        downloader = CloudWalDownloader(mock.Mock(), "test_server", "/path/to/spool")
+
+        # WHEN download_wal is called with parallel=2
+        wal_dest = "/restore/path/000000010000000100000001"
+        downloader.download_wal(
+            requested_wal_name, wal_dest, no_partial=False, parallel=2
+        )
+
+        # THEN no thread is started for the additional WAL
+        mock_thread_class.assert_not_called()
+
+        # AND the requested WAL is still downloaded
+        mock_download_single_wal.assert_called_once_with(
+            source_dir + requested_wal_name, wal_dest
+        )
 
 
 class TestCoordinateBackupStartedUpload(object):

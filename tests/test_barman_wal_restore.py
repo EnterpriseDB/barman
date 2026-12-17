@@ -358,10 +358,13 @@ def test_spawn_additional_process(mock_worker_process):
     assert ret == [mock_worker_process.return_value for _ in additional_files]
 
 
+@mock.patch("barman.clients.walrestore.is_secure_directory", return_value=True)
 @mock.patch("barman.clients.walrestore.execute_peek")
-@mock.patch("barman.clients.walrestore.os.path.exists", return_value=True)
+@mock.patch("barman.clients.walrestore.os.path.lexists", return_value=True)
 @pytest.mark.parametrize("parallel", [None, 3, 10])
-def test_peek_additional_files(_mock_path_exists, mock_execute_peek, parallel):
+def test_peek_additional_files(
+    _mock_path_lexists, mock_execute_peek, _mock_is_secure, parallel
+):
     """
     Test that :func:`peek_additional_files` works correctly. It should return a list of
     additional WAL files to be fetched, excluding the first one (the main WAL file).
@@ -394,11 +397,12 @@ def test_peek_additional_files(_mock_path_exists, mock_execute_peek, parallel):
         assert ret == wal_names[1:]
 
 
+@mock.patch("barman.clients.walrestore.is_secure_directory", return_value=True)
 @mock.patch("barman.clients.walrestore.os.mkdir")
-@mock.patch("barman.clients.walrestore.os.path.exists", return_value=False)
+@mock.patch("barman.clients.walrestore.os.path.lexists", return_value=False)
 @mock.patch("barman.clients.walrestore.execute_peek")
 def test_peek_additional_files_spool_dir_is_created(
-    mock_execute_peek, mock_path_exists, mock_mkdir
+    mock_execute_peek, mock_path_lexists, mock_mkdir, _mock_is_secure
 ):
     """
     Test that :func:`peek_additional_files` creates the spool directory
@@ -418,8 +422,34 @@ def test_peek_additional_files_spool_dir_is_created(
     # WHEN peek_additional_files is called
     walrestore.peek_additional_files(config)
 
-    # THEN it should make sure the spool directory exists at the beginning
-    mock_mkdir.assert_called_once_with(config.spool_dir)
+    # THEN it should make sure the spool directory exists at the beginning, only
+    # accessible by the current user
+    mock_mkdir.assert_called_once_with(config.spool_dir, 0o700)
+
+
+@mock.patch("barman.clients.walrestore.is_secure_directory", return_value=False)
+@mock.patch("barman.clients.walrestore.os.path.lexists", return_value=True)
+@mock.patch("barman.clients.walrestore.execute_peek")
+def test_peek_additional_files_insecure_spool_dir(
+    mock_execute_peek, _mock_path_lexists, _mock_is_secure
+):
+    """
+    Test that :func:`peek_additional_files` does not fetch additional files when
+    the spool directory is not secure.
+    """
+    # GIVEN a spool directory that is not secure
+    config = mock.Mock(
+        parallel=3,
+        wal_name="000000010000000000000001",
+        spool_dir="/var/tmp/walrestore",
+    )
+
+    # WHEN peek_additional_files is called
+    ret = walrestore.peek_additional_files(config)
+
+    # THEN it returns no additional files and does not even ask for them
+    assert ret == []
+    mock_execute_peek.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -611,9 +641,10 @@ def test_execute_peek_failed(mock_exit_with_error, _mock_build_ssh_command, mock
     )
 
 
+@mock.patch("barman.clients.walrestore.is_secure_directory", return_value=True)
 @mock.patch("barman.clients.walrestore.os.path.exists")
 @mock.patch("barman.clients.walrestore.shutil.move")
-def test_try_deliver_from_spool(mock_move, mock_path_exists):
+def test_try_deliver_from_spool(mock_move, mock_path_exists, _mock_is_secure):
     """
     Test that :func:`try_deliver_from_spool` correctly delivers a WAL file
     from the spool directory if it exists.
@@ -632,6 +663,28 @@ def test_try_deliver_from_spool(mock_move, mock_path_exists):
             walrestore.try_deliver_from_spool(config, dest_file)
             # THEN it should move the spool file to the destination
             mock_move.assert_called_once_with(spool_file, dest_file)
+
+
+@mock.patch("barman.clients.walrestore.is_secure_directory", return_value=False)
+@mock.patch("barman.clients.walrestore.os.path.exists", return_value=True)
+@mock.patch("barman.clients.walrestore.shutil.move")
+def test_try_deliver_from_spool_insecure_spool_dir(
+    mock_move, _mock_path_exists, _mock_is_secure
+):
+    """
+    Test that :func:`try_deliver_from_spool` does not use a WAL file from a spool
+    directory that is not secure.
+    """
+    # GIVEN a WAL file in a spool directory that is not secure
+    config = mock.Mock(
+        wal_name="000000010000000000000001", spool_dir="/var/tmp/walrestore"
+    )
+
+    # WHEN try_deliver_from_spool is called
+    walrestore.try_deliver_from_spool(config, "/path/to/destination/file")
+
+    # THEN it returns without exiting and without moving the file
+    mock_move.assert_not_called()
 
 
 @pytest.mark.parametrize(

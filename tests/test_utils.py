@@ -1942,6 +1942,58 @@ class TestIsSubdirectory:
         assert barman.utils.is_subdirectory("", "/tmp") is False
 
 
+class TestIsSecureDirectory:
+    @pytest.mark.parametrize("mode", (0o700, 0o755))
+    def test_owned_and_not_writable_by_others(self, tmpdir, mode):
+        directory = tmpdir.mkdir("dir")
+        os.chmod(str(directory), mode)
+        assert barman.utils.is_secure_directory(str(directory)) is True
+
+    def test_does_not_exist(self, tmpdir):
+        assert barman.utils.is_secure_directory(str(tmpdir.join("missing"))) is False
+
+    def test_not_a_directory(self, tmpdir, caplog):
+        regular_file = tmpdir.join("file")
+        regular_file.write("content")
+        with caplog.at_level(logging.WARNING):
+            assert barman.utils.is_secure_directory(str(regular_file)) is False
+        assert "not a regular directory" in caplog.text
+
+    def test_symlink_to_directory(self, tmpdir, caplog):
+        # Even if it points to a directory that would be secure
+        real_dir = tmpdir.mkdir("real")
+        link = tmpdir.join("link")
+        os.symlink(str(real_dir), str(link))
+        with caplog.at_level(logging.WARNING):
+            assert barman.utils.is_secure_directory(str(link)) is False
+        assert "not a regular directory" in caplog.text
+
+    def test_symlink_to_directory_with_trailing_slash(self, tmpdir, caplog):
+        # A trailing slash would make lstat follow the link
+        real_dir = tmpdir.mkdir("real")
+        link = tmpdir.join("link")
+        os.symlink(str(real_dir), str(link))
+        with caplog.at_level(logging.WARNING):
+            assert barman.utils.is_secure_directory(str(link) + os.sep) is False
+        assert "not a regular directory" in caplog.text
+
+    @mock.patch("barman.utils.os.getuid")
+    def test_not_owned_by_current_user(self, mock_getuid, tmpdir, caplog):
+        directory = tmpdir.mkdir("dir")
+        mock_getuid.return_value = os.stat(str(directory)).st_uid + 1
+        with caplog.at_level(logging.WARNING):
+            assert barman.utils.is_secure_directory(str(directory)) is False
+        assert "not owned by the current user" in caplog.text
+
+    @pytest.mark.parametrize("mode", (0o770, 0o707, 0o777))
+    def test_writable_by_group_or_others(self, tmpdir, caplog, mode):
+        directory = tmpdir.mkdir("dir")
+        os.chmod(str(directory), mode)
+        with caplog.at_level(logging.WARNING):
+            assert barman.utils.is_secure_directory(str(directory)) is False
+        assert "writable by group or others" in caplog.text
+
+
 class TestGetDirectorySize:
     def test_empty_directory(self, tmpdir):
         dir_path = tmpdir.mkdir("empty_dir")
