@@ -1,0 +1,22 @@
+---
+- summary: Harden `barman-wal-restore` and `barman-cloud-wal-restore` against an untrusted spool directory
+  description: |
+    `barman-wal-restore` and `barman-cloud-wal-restore` used the WAL files found in
+    their spool directory without verifying it. The default spool directory,
+    `/var/tmp/walrestore`, is in a location shared by all the users of the host, so
+    another local user could create it and place forged WAL files in it, which Barman
+    would deliver to PostgreSQL as if they had been restored from the archive
+    (insecure temporary directory).
+
+    Barman now only uses the spool directory, and only downloads additional WAL files
+    to it when `--parallel` is given, if it is a directory, and not a symbolic link,
+    owned by the user running the command and not writable by group or others.
+    Otherwise, it reports a warning and fetches the requested WAL file as if the spool
+    directory was empty, without downloading additional WAL files.
+
+    The spool directory is now created so that only its owner can access it. A spool
+    directory created by an earlier version that is writable by group or others, for
+    example because of the umask, is not used until its mode is restricted.
+  type: bugfix
+  jira_tickets:
+    - BAR-1685
