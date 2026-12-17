@@ -69,6 +69,7 @@ from barman.utils import (
     get_backup_info_from_name,
     human_readable_timedelta,
     is_backup_id,
+    is_secure_directory,
     pretty_size,
     range_fun,
     total_seconds,
@@ -3184,7 +3185,8 @@ class CloudWalDownloader(object):
         :raises SystemExit: If the file is found but cannot be moved to the destination
         """
         wal_path = os.path.join(self.spool_dir, wal_name)
-        if os.path.isfile(wal_path):
+        # The spool is in a shared location, so a file in it may not be ours
+        if os.path.isfile(wal_path) and is_secure_directory(self.spool_dir):
             try:
                 _logger.debug(
                     "Moving WAL file %s for server %s from spool to destination %s"
@@ -3208,11 +3210,11 @@ class CloudWalDownloader(object):
 
         :raises SystemExit: If the spool directory does not exist and cannot be created
         """
-        if os.path.exists(self.spool_dir):
+        if os.path.lexists(self.spool_dir):
             return
         try:
             _logger.info("Creating spool directory %s" % self.spool_dir)
-            os.makedirs(self.spool_dir)
+            os.makedirs(self.spool_dir, 0o700)
         except OSError as exc:
             _logger.error("Cannot create %s directory: %s" % (self.spool_dir, exc))
             sys.exit(2)
@@ -3251,9 +3253,12 @@ class CloudWalDownloader(object):
         # Pop the requested WAL, it is downloaded separately in the main thread
         requested_wal_path = wals_to_download.pop(0)
 
-        # If extra WALs are present, ensure the spool dir exists to store them
+        # If extra WALs are present, ensure the spool dir exists to store them. Don't
+        # download them to a spool that other users could have tampered with
         if wals_to_download:
             self._ensure_spool_dir_exists()
+            if not is_secure_directory(self.spool_dir):
+                wals_to_download = []
 
         # Start the download of any extra WALs in parallel background threads
         # Their destination is the spool directory, without any suffix

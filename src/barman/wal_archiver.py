@@ -23,7 +23,6 @@ import logging
 import multiprocessing
 import os
 import shutil
-import stat
 import sys
 from abc import ABCMeta, abstractmethod
 from glob import glob
@@ -44,7 +43,13 @@ from barman.hooks import HookScriptRunner, RetryHookScriptRunner
 from barman.infofile import WalFileInfo
 from barman.remote_status import RemoteStatusMixin
 from barman.utils import LooseVersion as Version
-from barman.utils import fsync_dir, fsync_file, mkpath, with_metaclass
+from barman.utils import (
+    fsync_dir,
+    fsync_file,
+    is_secure_directory,
+    mkpath,
+    with_metaclass,
+)
 from barman.xlog import is_partial_file
 
 _logger = logging.getLogger(__name__)
@@ -2012,38 +2017,7 @@ class ParallelWalArchiver:
         :rtype: bool
         """
         self._ensure_cache_dir()
-        try:
-            # Deliberately not following symlinks: a symlinked cache directory could
-            # have been planted by another user pointing anywhere on the filesystem.
-            dir_stat = os.lstat(self.cache_dir)
-        except OSError:
-            return False
-
-        if not stat.S_ISDIR(dir_stat.st_mode):
-            _logger.warning(
-                "Cache directory %s is not a regular directory (possibly a symlink);"
-                " refusing to use it.",
-                self.cache_dir,
-            )
-            return False
-
-        if dir_stat.st_uid != os.getuid():
-            _logger.warning(
-                "Cache directory %s is not owned by the current user; refusing to"
-                " use it.",
-                self.cache_dir,
-            )
-            return False
-
-        if dir_stat.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
-            _logger.warning(
-                "Cache directory %s is writable by group or others; refusing to use"
-                " it.",
-                self.cache_dir,
-            )
-            return False
-
-        return True
+        return is_secure_directory(self.cache_dir)
 
     def _read_last_wal_archived(self):
         """
