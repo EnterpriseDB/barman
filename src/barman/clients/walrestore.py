@@ -37,7 +37,7 @@ from multiprocessing import Process
 
 import barman
 from barman.compression import CompressionManager, get_server_config_minimal
-from barman.utils import force_str
+from barman.utils import force_str, is_secure_directory
 
 DEFAULT_USER = "barman"
 REMOTE_BARMAN_EXECUTABLE = "barman"
@@ -182,10 +182,14 @@ def peek_additional_files(config):
 
     # Make sure the SPOOL_DIR exists
     try:
-        if not os.path.exists(config.spool_dir):
-            os.mkdir(config.spool_dir)
+        if not os.path.lexists(config.spool_dir):
+            os.mkdir(config.spool_dir, 0o700)
     except EnvironmentError as e:
         exit_with_error("Cannot create '%s' directory: %s" % (config.spool_dir, e))
+
+    # Don't download to a spool that other users could have tampered with
+    if not is_secure_directory(config.spool_dir):
+        return []
 
     # Retrieve the list of files from remote
     additional_files = execute_peek(config)
@@ -280,6 +284,10 @@ def try_deliver_from_spool(config, dest_file):
 
     # id the file is not present, give up
     if not os.path.exists(spool_file):
+        return
+
+    # The spool is in a shared location, so a file in it may not be ours
+    if not is_secure_directory(config.spool_dir):
         return
 
     try:

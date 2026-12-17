@@ -32,6 +32,7 @@ import os
 import pwd
 import re
 import signal
+import stat
 import sys
 from abc import ABCMeta, abstractmethod
 from argparse import ArgumentTypeError
@@ -1420,6 +1421,48 @@ def is_subdirectory(path1, path2):
     path1 = os.path.abspath(path1)
     path2 = os.path.abspath(path2)
     return os.path.commonpath([path1, path2]) == path1
+
+
+def is_secure_directory(path):
+    """
+    Check if a directory can only be written by the current user.
+
+    It must be a real directory, owned by the current user and not writable by group
+    or others. The reason is logged when it is not.
+
+    :param str path: The path to the directory.
+    :return bool: ``True`` if the directory is secure, ``False`` otherwise
+    """
+    try:
+        # Don't follow symlinks, as another user could have planted one. A trailing
+        # separator would make lstat follow it, so it is stripped
+        dir_stat = os.lstat(path.rstrip(os.sep) or path)
+    except OSError:
+        return False
+
+    if not stat.S_ISDIR(dir_stat.st_mode):
+        _logger.warning(
+            "Directory %s is not a regular directory (possibly a symlink);"
+            " refusing to use it.",
+            path,
+        )
+        return False
+
+    if dir_stat.st_uid != os.getuid():
+        _logger.warning(
+            "Directory %s is not owned by the current user; refusing to use it.",
+            path,
+        )
+        return False
+
+    if dir_stat.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        _logger.warning(
+            "Directory %s is writable by group or others; refusing to use it.",
+            path,
+        )
+        return False
+
+    return True
 
 
 def get_directory_size(path):
