@@ -5056,12 +5056,17 @@ class Server(RemoteStatusMixin):
         :param dict remote_backups: dict containing the Primary node status
 
         :return bool: returns if the backup is obsolete or not
+        :raises SyncError: if the metadata of the remote backup is not valid
         """
         # Get the local backups and add the remote backup info. This will
         # simulate the situation after the copy of the remote backup.
         local_backups = self.get_available_backups(BackupInfo.STATUS_NOT_EMPTY)
         backup = remote_backups[backup_name]
-        local_backups[backup_name] = LocalBackupInfo.from_json(self, backup)
+        try:
+            local_backups[backup_name] = LocalBackupInfo.from_json(self, backup)
+        except ValueError as e:
+            # Callers handle SyncError, but not a ValueError, which would abort the cron
+            raise SyncError("Cannot sync backup %s: %s" % (backup_name, e))
         # Execute the local retention policy on the modified list of backups
         report = self.config.retention_policy.report(source=local_backups)
         # If the added backup is obsolete return true.
