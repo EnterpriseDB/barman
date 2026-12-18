@@ -65,6 +65,25 @@ def output_tablespace_list(tablespaces):
         return None
 
 
+def _make_tablespace_list(items):
+    """
+    Build a list of namedtuple from the tablespaces of a ``backup.info``.
+
+    :param list items: the tablespaces, as sequences of name, OID and location
+    :return list: list of namedtuple representing all the tablespaces
+    :raises ValueError: if the OID of any tablespace is not an integer
+    """
+    tablespaces = [Tablespace._make(item) for item in items]
+    for tablespace in tablespaces:
+        # The OID is joined to catalog paths, so it can't be a string
+        if type(tablespace.oid) is not int:
+            raise ValueError(
+                "invalid OID %r for tablespace %r, expected an integer"
+                % (tablespace.oid, tablespace.name)
+            )
+    return tablespaces
+
+
 def load_tablespace_list(string):
     """
     Load the tablespaces as a Python list of namedtuple
@@ -77,15 +96,7 @@ def load_tablespace_list(string):
     """
     obj = ast.literal_eval(string)
     if obj:
-        tablespaces = [Tablespace._make(item) for item in obj]
-        for tablespace in tablespaces:
-            # The OID is joined to catalog paths, so it can't be a string
-            if type(tablespace.oid) is not int:
-                raise ValueError(
-                    "invalid OID %r for tablespace %r, expected an integer"
-                    % (tablespace.oid, tablespace.name)
-                )
-        return tablespaces
+        return _make_tablespace_list(obj)
     else:
         return None
 
@@ -850,13 +861,12 @@ class BackupInfo(FieldListFile):
 
         :param barman.Server server: the server related to the Backup
         :param dict json_backup_info: the data set containing values from json
+        :raises ValueError: if the OID of any tablespace is not an integer
         """
         data = dict(json_backup_info)
         # Convert fields which need special types not supported by json
         if data.get("tablespaces") is not None:
-            data["tablespaces"] = [
-                Tablespace._make(item) for item in data["tablespaces"]
-            ]
+            data["tablespaces"] = _make_tablespace_list(data["tablespaces"])
         if data.get("begin_time_iso") is not None:
             data["begin_time"] = load_datetime_tz(data["begin_time_iso"])
             del data["begin_time_iso"]
