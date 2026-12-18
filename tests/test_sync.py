@@ -356,6 +356,35 @@ class TestSync(object):
             with pytest.raises(SyncNothingToDo):
                 server.check_sync_required(backup_name, backups, local_backup_info_mock)
 
+    def test_check_sync_required_invalid_tablespace_oid(self):
+        """
+        A backup of the primary with a tablespace OID that is not an integer
+        is reported as a SyncError, which is what the callers handle.
+        """
+        # GIVEN a server with retention policies, which build the remote backup
+        server = build_real_server(
+            global_conf={
+                "retention_policy": "redundancy 1",
+                "wal_retention_policy": "main",
+            }
+        )
+        # AND a backup on the primary with an invalid tablespace OID
+        remote_backup = build_test_backup_info(
+            server=server, backup_id="test_backup"
+        ).to_json()
+        remote_backup["tablespaces"] = [["tbs1", "../../outside", "/tbs1"]]
+        primary_info = {
+            "backups": {"test_backup": remote_backup},
+            "config": {"name": "test_server"},
+        }
+
+        # WHEN checking if the backup has to be synchronised
+        with mock.patch("barman.server.Server.get_available_backups") as bk:
+            bk.return_value = {}
+            # THEN a SyncError is raised
+            with pytest.raises(SyncError, match="Cannot sync backup test_backup"):
+                server.check_sync_required("test_backup", primary_info, None)
+
     def _create_primary_info_file(self, base_tmpdir, backup_dir, tablespaces=True):
         """
         Helper for sync_backup tests which creates a primary info file on disk.
