@@ -970,6 +970,29 @@ class TestBackupInfo(object):
 
         assert b_info.to_dict() == new_binfo.to_dict()
 
+    def test_from_json_tablespaces(self, tmpdir):
+        server = build_mocked_server(
+            main_conf={"basebackups_directory": tmpdir.strpath}
+        )
+        data = {"backup_id": "fake_backup_id", "tablespaces": [["tbs1", 16384, "/t"]]}
+
+        b_info = LocalBackupInfo.from_json(server, data)
+
+        assert b_info.tablespaces == [Tablespace("tbs1", 16384, "/t")]
+
+    @pytest.mark.parametrize("oid", ["16384", "../../outside", 16384.5, None])
+    def test_from_json_invalid_tablespace_oid(self, tmpdir, oid):
+        server = build_mocked_server(
+            main_conf={"basebackups_directory": tmpdir.strpath}
+        )
+        data = {
+            "backup_id": "fake_backup_id",
+            "tablespaces": [["tbs1", 16384, "/tbs1"], ["tbs2", oid, "/tbs2"]],
+        }
+
+        with pytest.raises(ValueError, match="invalid OID .* 'tbs2'"):
+            LocalBackupInfo.from_json(server, data)
+
     def test_xlog_segment_size(self, tmpdir):
         """
         Test the `xlog_segment_size` field of BackupInfo
