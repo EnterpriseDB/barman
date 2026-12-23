@@ -1,0 +1,14 @@
+---
+- summary: Redact connection passwords in JSON output
+  description: |
+    `barman -f json` could expose passwords in connection strings, even though
+    console output and `barman diagnose` already redacted them. JSON output now
+    redacts passwords in both keyword/value connection strings and PostgreSQL
+    connection URIs, consistently with those other output formats.
+
+    For example, `password=secret` is shown as `password=*REDACTED*`, and
+    `postgresql://user:secret@host/db` is shown as
+    `postgresql://user:*REDACTED*@host/db`.
+  type: bugfix
+  jira_tickets:
+    - BAR-1683
