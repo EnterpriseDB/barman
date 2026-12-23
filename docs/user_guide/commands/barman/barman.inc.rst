@@ -55,7 +55,8 @@ Parameters
 ``-f`` / ``--format { json | console }``
     Specify the output format. Options are:
 
-    * ``json``: Output in JSON format.
+    * ``json``: Output in JSON format. Passwords in connection strings and
+      PostgreSQL URIs are redacted.
     * ``console``: Output in human-readable format (default).
 
 ``-h`` / ``--help``
