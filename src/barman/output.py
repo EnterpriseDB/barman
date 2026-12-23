@@ -1499,13 +1499,32 @@ class JsonOutputWriter(ConsoleOutputWriter):
         """
         self._out_to_field("_EXCEPTION", message, *args)
 
+    def _redact_value(self, value):
+        """
+        Recursively redact passwords from values before JSON serialization.
+        """
+        if isinstance(value, str):
+            return redact_passwords(value)
+        if isinstance(value, dict):
+            return {key: self._redact_value(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [self._redact_value(item) for item in value]
+        if isinstance(value, tuple):
+            return tuple(self._redact_value(item) for item in value)
+        return value
+
     def close(self):
         """
         Close the output channel.
         Print JSON output
         """
         if not self._quiet:
-            json.dump(self.json_output, sys.stdout, sort_keys=True, cls=BarmanEncoder)
+            json.dump(
+                self._redact_value(self.json_output),
+                sys.stdout,
+                sort_keys=True,
+                cls=BarmanEncoder,
+            )
         self.json_output = {}
 
     def result_backup(self, backup_info):
