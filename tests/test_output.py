@@ -1790,6 +1790,46 @@ class TestJsonWriter(object):
     end_time = datetime.datetime(2022, 7, 4, 9, 22, 37, tzinfo=tz.tzutc())
     end_epoch = "1656926557"
 
+    def test_redact_passwords_in_json_output(self, capsys):
+        # GIVEN a JSON writer with server connection details
+        writer = output.JsonOutputWriter()
+        writer.init_show_server("server")
+        writer.result_show_server(
+            "server",
+            {
+                "conninfo": "host=postgres user=barman password=secret",
+                "streaming_conninfo": "postgresql://stream:secret@postgres/db",
+                "primary_conninfo": None,
+                "other": "unchanged",
+                "nested": [
+                    "password=nested-secret",
+                    {"uri": "postgresql://u:p@host/db"},
+                ],
+            },
+        )
+
+        # WHEN the writer serializes the output
+        writer.close()
+
+        out, err = capsys.readouterr()
+        json_output = json.loads(out)
+
+        # THEN connection passwords are redacted and other values are unchanged
+        assert json_output["server"]["conninfo"] == (
+            "host=postgres user=barman password=*REDACTED*"
+        )
+        assert json_output["server"]["streaming_conninfo"] == (
+            "postgresql://stream:*REDACTED*@postgres/db"
+        )
+        assert json_output["server"]["primary_conninfo"] is None
+        assert json_output["server"]["other"] == "unchanged"
+        assert json_output["server"]["nested"] == [
+            "password=*REDACTED*",
+            {"uri": "postgresql://u:*REDACTED*@host/db"},
+        ]
+        assert "secret" not in out
+        assert err == ""
+
     def test_debug(self, capsys):
         writer = output.JsonOutputWriter(debug=True)
 
