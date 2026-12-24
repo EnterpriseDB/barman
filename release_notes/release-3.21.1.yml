@@ -1,0 +1,137 @@
+version: 3.21.1
+date: 2026-12-28
+relnotes:
+  - summary: Fix `backup.info` files written by 3.21.0 not being readable by older
+      Barman versions
+    description: |-
+      Barman 3.21.0 wrote the `whpg_dbid` and `whpg_version` (WarehousePG metadata)
+      fields as `None` in every `backup.info` file, including backups of plain PostgreSQL
+      servers. Older versions do not know these fields so a backup taken with 3.21.0
+      could not be read by them.
+
+      These fields are now only written for WarehousePG backups, so `backup.info`
+      files of plain PostgreSQL backups can be read by older versions again.
+
+      Files already written by 3.21.0 are not rewritten on upgrade.
+    jira_tickets:
+      - BAR-1682
+    support_tickets: []
+    type: bugfix
+  - summary: Harden `barman-wal-restore` and `barman-cloud-wal-restore` against an
+      untrusted spool directory
+    description: |-
+      `barman-wal-restore` and `barman-cloud-wal-restore` used the WAL files found in
+      their spool directory without verifying it. The default spool directory,
+      `/var/tmp/walrestore`, is in a location shared by all the users of the host, so
+      another local user could create it and place forged WAL files in it, which Barman
+      would deliver to PostgreSQL as if they had been restored from the archive
+      (insecure temporary directory).
+
+      Barman now only uses the spool directory, and only downloads additional WAL files
+      to it when `--parallel` is given, if it is a directory, and not a symbolic link,
+      owned by the user running the command and not writable by group or others.
+      Otherwise, it reports a warning and fetches the requested WAL file as if the spool
+      directory was empty, without downloading additional WAL files.
+
+      The spool directory is now created so that only its owner can access it. A spool
+      directory created by an earlier version that is writable by group or others, for
+      example because of the umask, is not used until its mode is restricted.
+    jira_tickets:
+      - BAR-1685
+    support_tickets: []
+    type: bugfix
+  - summary: Fix `barman list-files --target standalone` never terminating on backups
+      without `end_wal`
+    description: |-
+      When a backup had no `end_wal`, for example because it failed before
+      finishing, `barman list-files --target standalone` kept printing WAL segment
+      names indefinitely until the command was interrupted. This happened because
+      there was no end boundary to compute the WAL segments required by the backup.
+
+      The command now exits with an error explaining that the backup has no
+      `end_wal` and might be incomplete. The other targets (`data`, `wal` and
+      `full`) are not affected and keep working for such backups.
+
+      Contribution from @Tyagiquamar.
+    jira_tickets:
+      - BAR-1595
+    support_tickets: []
+    type: bugfix
+  - summary: Harden `barman import-backup` against maliciously crafted tarballs
+    description: |-
+      `barman import-backup` used some of the metadata found inside the imported
+      tarball to build paths in the Barman catalog and WAL archive without
+      validating it. A tarball crafted with malicious metadata could make Barman
+      read, write or delete files outside of the intended locations (path
+      traversal).
+
+      Barman now refuses the tarball, and imports nothing, when:
+
+      - the backup ID in its `backup.info` is different from the one in the
+        tarball name;
+      - a tablespace OID in its `backup.info` is not an integer;
+      - a name in its `xlog.db` is not a WAL file name or contains directories.
+
+      Backups exported by Barman are not affected. A `backup.info` with a
+      tablespace OID that is not an integer is now also refused when Barman reads
+      it from the catalog, but Barman always writes integers.
+    jira_tickets:
+      - BAR-1684
+    support_tickets: []
+    type: bugfix
+  - summary: Redact connection passwords in JSON output
+    description: |-
+      `barman -f json` could expose passwords in connection strings, even though
+      console output and `barman diagnose` already redacted them. JSON output now
+      redacts passwords in both keyword/value connection strings and PostgreSQL
+      connection URIs, consistently with those other output formats.
+
+      For example, `password=secret` is shown as `password=*REDACTED*`, and
+      `postgresql://user:secret@host/db` is shown as
+      `postgresql://user:*REDACTED*@host/db`.
+    jira_tickets:
+      - BAR-1683
+    support_tickets: []
+    type: bugfix
+  - summary: Fix S3 backups failing when using `--sse-customer-key`
+    description: |-
+      `barman-cloud-backup` failed on S3-compatible stores that require the
+      customer-provided encryption key (SSE-C) on every request. The key was sent
+      when starting the upload and for each part, but not when finishing it, so
+      the store rejected the last step.
+
+      The key is now sent on that step too. WAL archiving was not affected.
+    jira_tickets:
+      - BAR-1688
+    support_tickets: []
+    type: bugfix
+  - summary: Allow S3 credentials restricted to a prefix to pass the bucket check
+    description: |-
+      The bucket check run by `barman-cloud-check-wal-archive`, and by other commands
+      such as `barman-cloud-*` commands with `-t`/`--test` and `barman check` when using
+      a cloud storage, uses S3 `HeadBucket`, which requires `s3:ListBucket` on the whole
+      bucket. It therefore failed for credentials only allowed to list objects under the
+      destination prefix, as is common in buckets shared by several tenants.
+
+      When `HeadBucket` is denied, Barman now lists the destination prefix
+      instead, and considers the bucket to exist if that succeeds. If it is
+      denied as well, the same permission denied error as before is reported.
+
+      Contribution from @AlessandroZanatta.
+    jira_tickets:
+      - BAR-1675
+    support_tickets: []
+    type: bugfix
+  - summary: Harden the backup synchronization of a passive node against invalid tablespace
+      OIDs
+    description: |-
+      A passive Barman node did not validate the tablespace OIDs in the metadata of the
+      backups sent by the primary node, which are used to build paths. It now refuses to
+      synchronize a backup with an OID that is not an integer and reports an error, as it
+      already does when reading a `backup.info` file.
+
+      Backups taken by Barman are not affected, as it always writes integers.
+    jira_tickets:
+      - BAR-1686
+    support_tickets: []
+    type: bugfix
