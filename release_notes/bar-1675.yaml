@@ -12,6 +12,6 @@
     denied as well, the same permission denied error as before is reported.
 
     Contribution from @AlessandroZanatta.
-  type: minor_change
+  type: bugfix
   jira_tickets:
     - BAR-1675
