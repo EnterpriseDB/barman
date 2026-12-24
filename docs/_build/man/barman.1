@@ -29,7 +29,7 @@ level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
 .\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
 .in \\n[rst2man-indent\\n[rst2man-indent-level]]u
 ..
-.TH "BARMAN" "1" "Nov 17, 2026" "3.21" "Barman"
+.TH "BARMAN" "1" "Dec 28, 2026" "3.21" "Barman"
 .SH NAME
 barman \- Barman Commands
 .sp
@@ -107,7 +107,8 @@ troubleshooting.
 Specify the output format. Options are:
 .INDENT 7.0
 .IP \(bu 2
-\fBjson\fP: Output in JSON format.
+\fBjson\fP: Output in JSON format. Passwords in connection strings and
+PostgreSQL URIs are redacted.
 .IP \(bu 2
 \fBconsole\fP: Output in human\-readable format (default).
 .UNINDENT

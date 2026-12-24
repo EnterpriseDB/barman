@@ -28,7 +28,7 @@ level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
 .\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
 .in \\n[rst2man-indent\\n[rst2man-indent-level]]u
 ..
-.TH "BARMAN-CLOUD-CHECK-WAL-ARCHIVE" "1" "Nov 17, 2026" "3.21" "Barman"
+.TH "BARMAN-CLOUD-CHECK-WAL-ARCHIVE" "1" "Dec 28, 2026" "3.21" "Barman"
 .SH NAME
 barman-cloud-check-wal-archive \- Barman-cloud Commands
 .sp
@@ -70,6 +70,13 @@ The \fBbarman\-cloud\-check\-wal\-archive\fP command performs an initial \fBHead
 to verify whether the target bucket already exists in the S3 storage. If the bucket
 does not exist, the command will attempt to automatically create it before performing
 the WAL archive check.
+.sp
+\fBHeadBucket\fP requires the \fBs3:ListBucket\fP permission on the whole bucket. If the
+call is denied, for example because the credentials are only allowed to list objects
+under a specific prefix, the command retries with a \fBListObjectsV2\fP call
+limited to that prefix (the path in the destination URL). If this call succeeds, the
+bucket is assumed to exist. Otherwise, the command fails with a permission denied
+error.
 .sp
 This is the only Barman command that performs these operations (bucket existence check
 and automatic creation).

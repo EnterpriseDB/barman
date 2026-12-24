@@ -129,7 +129,7 @@ wheels = [
 
 [[package]]
 name = "barman"
-version = "3.21.0"
+version = "3.21.1"
 source = { editable = "." }
 dependencies = [
     { name = "psycopg2" },
