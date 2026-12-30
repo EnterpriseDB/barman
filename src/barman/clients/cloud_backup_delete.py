@@ -97,14 +97,15 @@ def _remove_wals_for_backup(
     """
     # An implementation of BackupManager.remove_wal_before_backup which does not
     # use xlogdb, since xlogdb is not available to barman-cloud
+    backup_list = catalog.get_backup_list()
     should_remove_wals, wal_ranges_to_protect = BackupManager.should_remove_wals(
         deleted_backup,
-        catalog.get_backup_list(),
+        backup_list,
         keep_manager=catalog,
         skip_wal_cleanup_if_standalone=skip_wal_cleanup_if_standalone,
     )
     next_backup = BackupManager.find_next_backup_in(
-        catalog.get_backup_list(), deleted_backup.backup_id
+        backup_list, deleted_backup.backup_id
     )
     wals_to_delete = {}
     if should_remove_wals:
@@ -124,10 +125,19 @@ def _remove_wals_for_backup(
         # A WAL is only a candidate for deletion if it is on the same timeline so we
         # use BackupManager to get a set of all other timelines with backups so that
         # we can preserve all WALs on other timelines.
+        # Filter to STATUS_ARCHIVING (matching BackupManager.delete_backup) so that
+        # FAILED backups do not protect their timeline's WALs forever, while keeping
+        # the full backup_list above so find_previous/next_backup_in can still
+        # locate deleted_backup even when its own status is FAILED.
+        archiving_backups = {
+            backup_id: backup_info
+            for backup_id, backup_info in backup_list.items()
+            if backup_info.status in BackupInfo.STATUS_ARCHIVING
+        }
         timelines_to_protect = BackupManager.get_timelines_to_protect(
             remove_until=remove_until,
             deleted_backup=deleted_backup,
-            available_backups=catalog.get_backup_list(),
+            available_backups=archiving_backups,
         )
         # Identify any prefixes under which all WALs are no longer needed.
         # This is a shortcut which allows us to delete all WALs under a prefix without
