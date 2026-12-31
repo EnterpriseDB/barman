@@ -139,7 +139,12 @@ Install them using pip:
 2. **Disk Requirements**
 
 All disks involved in the snapshot backup must be managed disks attached to the VM
-instance as data disks.
+instance as data disks. Mount the filesystem directly on the disk or on its only
+partition. Barman identifies the disk by its Azure LUN link in
+``/dev/disk/azure/scsi1/`` or ``/dev/disk/azure/data/by-lun/``. For a partitioned
+disk, ``lsblk`` must be available on the instance. Disks with multiple partitions
+cannot be verified at recovery because snapshot metadata records one mount point
+and its options without a partition identifier.
 
 3. **Access Control**
 

@@ -2812,6 +2812,44 @@ class TestAzureVolumeMetadata(object):
         assert volume.mount_options == "rw,noatime"
 
     @pytest.mark.parametrize(
+        "device",
+        [
+            "/dev/disk/azure/scsi1/lun10",
+            "/dev/disk/azure/data/by-lun/10",
+        ],
+    )
+    def test_mounted_partition(self, device):
+        volume = AzureVolumeMetadata(mock.Mock(lun=10))
+        cmd = mock.Mock()
+        cmd.exists.side_effect = lambda path: path == device
+        cmd.cmd.return_value = 0
+        cmd.get_last_output.return_value = ("/dev/sdb disk\n/dev/sdb1 part", "")
+        mounts = {"/dev/sdb1": ("/pg", "rw")}
+        cmd.findmnt.side_effect = lambda path: mounts.get(path, (None, None))
+        volume.resolve_mounted_volume(cmd)
+        assert (volume.mount_point, volume.mount_options) == ("/pg", "rw")
+        assert cmd.cmd.call_args[0][0] == "lsblk"
+        assert cmd.cmd.call_args[1]["args"][-1] == device
+        cmd.get_last_output.return_value = (
+            "/dev/sdb disk\n/dev/sdb1 part\n/dev/sdb2 part",
+            "",
+        )
+        with pytest.raises(
+            SnapshotBackupException, match="Cannot identify a single partition"
+        ):
+            volume.resolve_mounted_volume(cmd)
+
+    def test_nvme_whole_disk(self):
+        volume = AzureVolumeMetadata(mock.Mock(lun=0))
+        cmd = mock.Mock()
+        cmd.findmnt.side_effect = [(None, None), ("/pg", "ro")]
+        volume.resolve_mounted_volume(cmd)
+        assert (volume.mount_point, volume.mount_options) == ("/pg", "ro")
+        assert cmd.findmnt.call_args_list[-1] == mock.call(
+            "/dev/disk/azure/data/by-lun/0"
+        )
+
+    @pytest.mark.parametrize(
         ("findmnt_fun", "lun", "expected_exception_msg"),
         (
             (
@@ -2841,6 +2879,7 @@ class TestAzureVolumeMetadata(object):
         # AND the specified findmnt response
         mock_cmd = mock.Mock()
         mock_cmd.findmnt.side_effect = findmnt_fun
+        mock_cmd.exists.return_value = False
 
         # WHEN resolve_mounted_volume is called
         # THEN the expected exception occurs
