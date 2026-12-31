@@ -1650,6 +1650,62 @@ class TestCloudBackupDelete(object):
 
     @mock.patch("barman.clients.cloud_backup_delete.CloudBackupCatalog")
     @mock.patch("barman.clients.cloud_backup_delete.get_cloud_interface")
+    def test_wals_on_deleted_backup_timeline_are_deleted_when_info_is_reloaded(
+        self, get_cloud_interface_mock, cloud_backup_catalog_mock
+    ):
+        """
+        Tests that WALs on the timeline of the deleted backup are deleted when the
+        next backup is on a newer timeline, also when the catalog returns a new
+        BackupInfo object on each get_backup_info call, as CloudBackupCatalog does.
+
+        Before the fix the deleted backup was compared by identity, so it was not
+        ignored and its own timeline was protected (issue #1245).
+        """
+        # GIVEN a backup on timeline 1 and a newer backup on timeline 2
+        backup_id = "20210723T095432"
+        oldest_backup_id = "20210722T095432"
+        begin_wals = {
+            backup_id: "000000020000000000000076",
+            oldest_backup_id: "000000010000000000000074",
+        }
+        backup_metadata = self._create_backup_metadata(
+            [backup_id, oldest_backup_id], begin_wals=begin_wals
+        )
+
+        # AND a catalog whose get_backup_info returns a new object on each call
+        catalog = self._create_catalog(
+            backup_metadata,
+            wals=[
+                "000000010000000000000074",
+                "000000010000000000000075",
+                "000000020000000000000076",
+            ],
+        )
+        catalog.get_backup_info.side_effect = lambda backup_id: (
+            self._create_backup_info(backup_id, begin_wal=begin_wals[backup_id])
+        )
+        cloud_backup_catalog_mock.return_value = catalog
+
+        # WHEN barman-cloud-backup-delete runs, specifying the oldest backup ID
+        cloud_backup_delete.main(
+            ["cloud_storage_url", "test_server", "--backup-id", oldest_backup_id]
+        )
+
+        # THEN the timeline 1 WALs older than the next backup are deleted
+        self._verify_only_these_backups_deleted(
+            get_cloud_interface_mock,
+            backup_metadata,
+            [oldest_backup_id],
+            wals={
+                oldest_backup_id: [
+                    "wals/0000000100000000/000000010000000000000074.gz",
+                    "wals/0000000100000000/000000010000000000000075.gz",
+                ]
+            },
+        )
+
+    @mock.patch("barman.clients.cloud_backup_delete.CloudBackupCatalog")
+    @mock.patch("barman.clients.cloud_backup_delete.get_cloud_interface")
     def test_wals_on_timelines_with_no_backups_are_deleted(
         self, get_cloud_interface_mock, cloud_backup_catalog_mock
     ):
