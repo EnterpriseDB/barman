@@ -75,13 +75,15 @@ class LockFile(object):
     """
 
     @classmethod
-    def build_if_matches(cls, path):
+    def build_if_matches(cls, path, server_name=None):
         """
         Factory method that creates a lock instance if the path matches
         the lock filename created by the actual class
 
         :param path: the full path of a LockFile
-        :return:
+        :param str|None server_name: if provided, the lock must also belong to
+            the server with this exact name
+        :return: the lock instance, or None if the path does not match
         """
         # If LOCK_PATTERN is not defined always return None
         if not cls.LOCK_PATTERN:
@@ -90,7 +92,7 @@ class LockFile(object):
         lock_directory = os.path.abspath(os.path.dirname(path))
         lock_name = os.path.basename(path)
         match = cls.LOCK_PATTERN.match(lock_name)
-        if match:
+        if match and server_name in (None, match.group("server_name")):
             # Build the lock object for the provided path
             return cls(lock_directory, **(match.groupdict()))
         return None
@@ -339,7 +341,7 @@ class ServerBackupSyncLock(LockFile):
     """
 
     LOCK_PATTERN = re.compile(
-        r"\.(?P<server_name>.+?)-(?P<backup_id>.+?)-sync-backup\.lock"
+        r"\.(?P<server_name>.+)-(?P<backup_id>[^-]+)-sync-backup\.lock"
     )
 
     def __init__(self, lock_directory, server_name, backup_id):
