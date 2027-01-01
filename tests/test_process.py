@@ -159,6 +159,19 @@ class TestProcessManager(object):
             with open(lockfile_path, "r") as lf:
                 assert lf.read().strip() == str(os.getpid())
 
+    def test_list_server_with_common_prefix(self, tmpdir):
+        """
+        Test that a process is only attributed to the server owning its lock
+        """
+        config = build_config_from_dicts({"barman_lock_directory": tmpdir.strpath})
+        config.name = "main"
+        with ServerWalReceiveLock(tmpdir.strpath, "main-v17"):
+            assert ProcessManager(config).list() == []
+        with ServerBackupSyncLock(tmpdir.strpath, "main-v17", "20240101T000000"):
+            assert ProcessManager(config).list() == []
+            config.name = "main-v17"
+            assert len(ProcessManager(config).list()) == 1
+
     @mock.patch("os.kill")
     def test_kill(self, kill_mock, tmpdir):
         """

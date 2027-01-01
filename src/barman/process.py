@@ -94,7 +94,7 @@ class ProcessManager(object):
         ):
             for task, lock_class in self.TASKS.items():
                 # Check the lock_name against the lock class
-                lock = lock_class.build_if_matches(path)
+                lock = lock_class.build_if_matches(path, self.config.name)
                 if lock:
                     try:
                         # Use the lock to get the owner pid
